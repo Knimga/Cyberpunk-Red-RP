@@ -1,4 +1,4 @@
-const API_BASE = "http://localhost:3001/api/conversations";
+const API_BASE = "/api/conversations";
 
 async function parseErrorOr(res, fallback) {
   if (res.ok) return null;

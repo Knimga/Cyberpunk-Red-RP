@@ -1,9 +1,17 @@
-// TEMP: hardcoded for pre-deployment dev. Move to Render env vars before public deployment.
-// Two fixed user slots. `code` is what's typed on the login screen; `username` is
-// what gets attached to messages/sessions once logged in.
+// Two fixed user slots, sourced from environment variables — see
+// server/.env.example for the full list. No hardcoded fallback: a missing
+// var should fail loudly rather than silently degrade auth in production.
 export const users = [
-  { code: "uREZOoEagbPihQtWHvYV", username: "Evan", isAdmin: true },
-  { code: "KhMsWoVKTExMo6az9GzR", username: "Nick", isAdmin: false },
+  {
+    code: process.env.USER_A_CODE,
+    username: process.env.USER_A_USERNAME,
+    isAdmin: process.env.USER_A_ADMIN === "true",
+  },
+  {
+    code: process.env.USER_B_CODE,
+    username: process.env.USER_B_USERNAME,
+    isAdmin: process.env.USER_B_ADMIN === "true",
+  },
 ];
 
 export function findUserByCode(code) {
@@ -14,6 +22,4 @@ export function findUserByUsername(username) {
   return users.find((u) => u.username === username) ?? null;
 }
 
-// TEMP: hardcoded dev secret for signing session cookies. Move to a Render env var
-// (SESSION_SECRET) before public deployment.
-export const SESSION_SECRET = "dev-only-session-secret-change-before-deploy";
+export const SESSION_SECRET = process.env.SESSION_SECRET;

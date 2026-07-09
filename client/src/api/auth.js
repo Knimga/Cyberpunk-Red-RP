@@ -1,4 +1,4 @@
-const API_BASE = "http://localhost:3001/api/auth";
+const API_BASE = "/api/auth";
 
 export async function login(code) {
   const res = await fetch(`${API_BASE}/login`, {

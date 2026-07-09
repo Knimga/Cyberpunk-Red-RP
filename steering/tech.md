@@ -6,7 +6,8 @@
 - MCP server: Node.js (runs alongside/in-process with the backend)
 
 ## Hosting
-- Render (public deployment)
+- Render (public deployment), as a single Web Service — Express serves both the API and the built React frontend (`client/dist`) from the same origin, avoiding CORS/cross-site-cookie complexity entirely. See [render-hosting.md](../specs/deployment/render-hosting.md).
+- All required env vars are validated at server startup — missing one exits with a clear error rather than degrading silently (e.g. a missing `SESSION_SECRET` would otherwise produce forgeable session cookies instead of an obvious failure)
 
 ## AI
 - Model: `claude-sonnet-5` via the Anthropic API
@@ -18,7 +19,7 @@
 ## Auth
 - Two hardcoded user slots, each with a personal access code and a fixed username
 - One user slot is flagged `isAdmin` in config, exposed on the session (`req.user.isAdmin`, and in the `/login`/`/me` responses) for gating admin-only actions — first use is conversation deletion
-- For now: codes/usernames live in a config file committed to the repo (clearly commented as temporary — must move to Render environment variables before public deployment)
+- Codes/usernames/admin flags and the session-signing secret are sourced from environment variables (`USER_A_CODE`/`USER_A_USERNAME`/`USER_A_ADMIN`, `USER_B_*`, `SESSION_SECRET`) — no longer hardcoded in the repo. See `server/.env.example`.
 - Session persists across page refresh via a signed session cookie
 - No user registration or account system at MVP
 
