@@ -1,0 +1,1 @@
+This project uses spec-driven development. Specs live in specs/<featurename>/ as spec.md, plan.md, tasks.md. When asked to implement a feature, find the matching specs/ folder, read all three files, and check off tasks in tasks.md as completed. Never start implementation without an existing spec.md. Never mark a Verifications step complete - this is the job of the user.

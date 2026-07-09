@@ -1,0 +1,95 @@
+import "dotenv/config";
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import Anthropic from "@anthropic-ai/sdk";
+import { users } from "../config/users.js";
+import { getMcpTools, callMcpTool } from "./mcpClient.js";
+
+const MAX_TOOL_ROUNDTRIPS = 5;
+
+const client = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
+
+const MODEL = "claude-sonnet-5";
+const PROMPT_PATH = fileURLToPath(new URL("../config/dm-system-prompt.txt", import.meta.url));
+
+// Read fresh on every call rather than cached at startup, so editing the
+// prompt file takes effect on the next reply with no server restart needed.
+function loadSystemPrompt() {
+  return readFileSync(PROMPT_PATH, "utf-8").trim();
+}
+
+// `characterNames` is the Main Story `{ username: characterName }` map when
+// the conversation is one — Claude gets told the in-fiction names instead of
+// real usernames so it stays in-character. Regular conversations pass
+// `null` and get the existing real-username behavior.
+function buildPlayerRoster(characterNames) {
+  const names = characterNames
+    ? Object.values(characterNames).join(" and ")
+    : users.map((u) => u.username).join(" and ");
+  return `The two players are ${names}.`;
+}
+
+export async function generateReply(history, characterNames = null) {
+  const system = `${loadSystemPrompt()}\n\n${buildPlayerRoster(characterNames)}`;
+  const tools = await getMcpTools();
+  const messages = toAnthropicMessages(history);
+
+  for (let round = 0; round < MAX_TOOL_ROUNDTRIPS; round++) {
+    const response = await client.messages.create({
+      model: MODEL,
+      max_tokens: 1024,
+      system,
+      messages,
+      tools,
+    });
+
+    const toolUses = response.content.filter((block) => block.type === "tool_use");
+    if (toolUses.length === 0) {
+      const text = response.content
+        .filter((block) => block.type === "text")
+        .map((block) => block.text)
+        .join("");
+      // Guards against the rare empty completion (model variance, not
+      // specific to tool use) so a blank message never lands in the chat.
+      return text.trim() || "The DM pauses for a moment, gathering their thoughts — try asking again.";
+    }
+
+    // Claude wants to look something up (e.g. a lore file via the MCP
+    // server) before finishing its turn — run the tool call(s), feed the
+    // results back, and let it continue.
+    messages.push({ role: "assistant", content: response.content });
+    const toolResults = await Promise.all(
+      toolUses.map(async (toolUse) => {
+        const result = await callMcpTool(toolUse.name, toolUse.input);
+        return {
+          type: "tool_result",
+          tool_use_id: toolUse.id,
+          content: result.content,
+          is_error: result.isError ?? false,
+        };
+      }),
+    );
+    messages.push({ role: "user", content: toolResults });
+  }
+
+  return "The DM got lost in their notes and couldn't finish that thought — try asking again.";
+}
+
+// The Anthropic API requires strictly alternating user/assistant turns, but
+// both players share role "user" — merge consecutive same-role DB rows into
+// one turn so back-to-back player messages (before anyone asks the DM to
+// respond) don't violate that, and prefix user content with the sender's
+// username since Anthropic has no per-message speaker field.
+function toAnthropicMessages(history) {
+  const merged = [];
+  for (const row of history) {
+    const content = row.role === "user" ? `${row.sender}: ${row.content}` : row.content;
+    const last = merged[merged.length - 1];
+    if (last && last.role === row.role) {
+      last.content += `\n${content}`;
+    } else {
+      merged.push({ role: row.role, content });
+    }
+  }
+  return merged;
+}

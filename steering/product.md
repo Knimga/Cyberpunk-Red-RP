@@ -1,0 +1,36 @@
+# Product
+
+## Vision
+A shared web app for two players to collaboratively roleplay with Claude as the Dungeon Master, using the Cyberpunk Red tabletop game system as the foundation.
+
+## Users
+- Exactly two users, always. No more, no less.
+- Each user authenticates via a personal access code.
+- Hosted publicly on Render.
+
+## Core Experience
+- Users join the same conversation and interact with Claude together in real time.
+- Claude acts as the DM: narrating the world, controlling NPCs, and driving the story.
+- Users can hold multiple conversations, sidebar-listed and sorted by recent activity — see [conversation-management.md](../specs/conversations/conversation-management.md). A "Main Story" conversation type locks in each player's character name up front and labels messages by character rather than username — see [main-story.md](../specs/conversations/main-story.md).
+- An MCP server provides Claude with access to local `.txt` lore/rules files within the repo.
+- Model instructions define Claude's narration style, tone, and basic game rules.
+
+## MVP Scope
+- Two-user shared chat with Claude as DM
+- Access code authentication
+- Multiple conversations, sidebar-listed, including "Main Story" conversations with locked-in character names
+- MCP-powered lore file access
+- Model instruction configuration
+
+## Look & Feel
+- Dark theme, gray-dominant
+- Minimalistic
+- Mimic the UI of Claude.ai
+- Gently scrolling text for Claude responses
+
+## Post-MVP (Long-Term Goals)
+- Full Cyberpunk Red game system integration
+- Character builder: users create and save characters
+- New game flow: select which character to use at session start
+- LLM-prompted skill checks at contextually appropriate moments
+- In-app dice roller for skill checks and combat

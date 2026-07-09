@@ -1,0 +1,96 @@
+const API_BASE = "http://localhost:3001/api/conversations";
+
+async function parseErrorOr(res, fallback) {
+  if (res.ok) return null;
+  const { error } = await res.json().catch(() => ({ error: fallback }));
+  return error ?? fallback;
+}
+
+export async function listConversations() {
+  const res = await fetch(API_BASE, { credentials: "include" });
+  const error = await parseErrorOr(res, "Failed to load conversations");
+  if (error) throw new Error(error);
+  return res.json();
+}
+
+export async function createConversation(content) {
+  const res = await fetch(API_BASE, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    credentials: "include",
+    body: JSON.stringify({ content }),
+  });
+  const error = await parseErrorOr(res, "Failed to create conversation");
+  if (error) throw new Error(error);
+  return res.json();
+}
+
+export async function createMainStory(characterNames) {
+  const res = await fetch(`${API_BASE}/main-story`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    credentials: "include",
+    body: JSON.stringify({ characterNames }),
+  });
+  const error = await parseErrorOr(res, "Failed to create Main Story");
+  if (error) throw new Error(error);
+  return res.json();
+}
+
+export async function renameConversation(conversationId, name) {
+  const res = await fetch(`${API_BASE}/${conversationId}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    credentials: "include",
+    body: JSON.stringify({ name }),
+  });
+  const error = await parseErrorOr(res, "Failed to rename conversation");
+  if (error) throw new Error(error);
+  return res.json();
+}
+
+export async function deleteConversation(conversationId) {
+  const res = await fetch(`${API_BASE}/${conversationId}`, {
+    method: "DELETE",
+    credentials: "include",
+  });
+  const error = await parseErrorOr(res, "Failed to delete conversation");
+  if (error) throw new Error(error);
+}
+
+export async function getMessages(conversationId) {
+  const res = await fetch(`${API_BASE}/${conversationId}/messages`, {
+    credentials: "include",
+  });
+  const error = await parseErrorOr(res, "Failed to load messages");
+  if (error) throw new Error(error);
+  return res.json();
+}
+
+export async function sendMessage(conversationId, content) {
+  const res = await fetch(`${API_BASE}/${conversationId}/messages`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    credentials: "include",
+    body: JSON.stringify({ content }),
+  });
+  const error = await parseErrorOr(res, "Failed to send message");
+  if (error) throw new Error(error);
+}
+
+export async function requestReply(conversationId) {
+  const res = await fetch(`${API_BASE}/${conversationId}/respond`, {
+    method: "POST",
+    credentials: "include",
+  });
+  const error = await parseErrorOr(res, "Failed to request DM reply");
+  if (error) throw new Error(error);
+}
+
+export function subscribeToEvents(conversationId, onMessage) {
+  const source = new EventSource(`${API_BASE}/${conversationId}/events`, {
+    withCredentials: true,
+  });
+  source.onmessage = (event) => onMessage(JSON.parse(event.data));
+  return () => source.close();
+}

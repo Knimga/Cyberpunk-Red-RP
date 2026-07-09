@@ -1,0 +1,74 @@
+import { useCallback, useEffect, useState } from "react";
+import { me } from "./api/auth";
+import { listConversations } from "./api/conversations";
+import LoginScreen from "./LoginScreen";
+import Sidebar from "./Sidebar";
+import ChatView from "./ChatView";
+import "./App.css";
+
+function App() {
+  const [session, setSession] = useState(null);
+  const [checkingSession, setCheckingSession] = useState(true);
+  const [conversations, setConversations] = useState([]);
+  const [selectedConversationId, setSelectedConversationId] = useState(null);
+
+  useEffect(() => {
+    me()
+      .then((result) => setSession(result))
+      .finally(() => setCheckingSession(false));
+  }, []);
+
+  const refreshConversations = useCallback(async () => {
+    setConversations(await listConversations());
+  }, []);
+
+  useEffect(() => {
+    if (session) refreshConversations();
+  }, [session, refreshConversations]);
+
+  if (checkingSession) {
+    return null;
+  }
+
+  if (!session) {
+    return <LoginScreen onLogin={setSession} />;
+  }
+
+  function handleConversationCreated(id) {
+    setSelectedConversationId(id);
+    refreshConversations();
+  }
+
+  function handleConversationDeleted(deletedId) {
+    if (deletedId === selectedConversationId) {
+      setSelectedConversationId(null);
+    }
+    refreshConversations();
+  }
+
+  const selectedConversation = conversations.find((c) => c.id === selectedConversationId);
+
+  return (
+    <div id="layout">
+      <Sidebar
+        conversations={conversations}
+        selectedConversationId={selectedConversationId}
+        onSelect={setSelectedConversationId}
+        onNewConvo={() => setSelectedConversationId(null)}
+        onConversationCreated={handleConversationCreated}
+        isAdmin={session.isAdmin}
+        onRenamed={refreshConversations}
+        onDeleted={handleConversationDeleted}
+      />
+      <ChatView
+        username={session.username}
+        conversationId={selectedConversationId}
+        myCharacterName={selectedConversation?.characterNames?.[session.username]}
+        onConversationCreated={handleConversationCreated}
+        onActivity={refreshConversations}
+      />
+    </div>
+  );
+}
+
+export default App;
