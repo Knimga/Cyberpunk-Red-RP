@@ -1,7 +1,7 @@
 # Spec: Skill Checks & Dice Roller (Post-MVP)
 
 ## Status
-Future / Not Scoped
+Superseded — see [player-dice-roller.md](../dice/player-dice-roller.md)
 
 ## Summary
 Claude prompts players for skill checks at appropriate moments in the story. An in-app dice roller handles the roll, and the result is fed back into the narrative.
@@ -18,8 +18,9 @@ Claude prompts players for skill checks at appropriate moments in the story. An 
 - Critical success: roll a 10, roll again and add
 - Critical failure: roll a 1, roll again and subtract
 
+## Decisions
+- Resolved: Claude does **not** auto-roll on behalf of players — players always roll their own skill checks when prompted. Claude/NPCs rolling for themselves (e.g. opposed rolls) is handled separately by [npc-dice-roll.md](../mcp-server/npc-dice-roll.md), an MCP tool, not this feature.
+- Frontend roller is deliberately simple: the player enters a single number (their precomputed stat+skill modifier) and it rolls 1d10 and adds it — not a full stat/skill-picker UI. Likely reuses the same 1d10-plus-modifier (and crit) math as the NPC roll tool, just exposed as a plain input instead of a tool call.
+
 ## Open Questions
-- Who rolls when both users are involved? Both? The relevant character?
-- Does the dice roller live in the chat UI or as a separate overlay?
-- Should rolls be logged in the conversation history?
-- Can Claude be configured to auto-roll on behalf of the players?
+Both resolved by [player-dice-roller.md](../dice/player-dice-roller.md): the roller lives in its own dedicated panel (not an overlay, not embedded in the chat UI), and rolls are just ordinary player messages, so they're logged in conversation history automatically.

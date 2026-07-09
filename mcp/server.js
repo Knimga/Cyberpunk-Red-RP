@@ -3,11 +3,13 @@ import { readFileSync, readdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
 import { z } from "zod";
+import { rollSkillCheck, rollGeneric, formatModifier, formatDiceBreakdown } from "./dice.js";
 
 const LORE_DIR = fileURLToPath(new URL("./lore", import.meta.url));
+const VALID_SIDES = [6, 10];
 
-export function createLoreMcpServer() {
-  const server = new McpServer({ name: "cyberpunk-red-lore", version: "1.0.0" });
+export function createGameMcpServer() {
+  const server = new McpServer({ name: "cyberpunk-red-tools", version: "1.0.0" });
 
   server.registerTool(
     "list_lore_files",
@@ -42,6 +44,36 @@ export function createLoreMcpServer() {
       } catch {
         return { content: [{ type: "text", text: `File not found: ${safeName}` }], isError: true };
       }
+    },
+  );
+
+  server.registerTool(
+    "roll_dice",
+    {
+      description:
+        "Roll dice for an NPC/enemy action (opposed checks, damage, etc). Never use this for player rolls — players roll their own and report the result.",
+      inputSchema: {
+        numDice: z.number().int().positive().describe("Number of dice to roll"),
+        sides: z.union([z.literal(6), z.literal(10)]).describe("Sides per die: 6 or 10"),
+        modifier: z.number().int().describe("Single combined modifier to add to the roll total"),
+      },
+    },
+    async ({ numDice, sides, modifier }) => {
+      if (!VALID_SIDES.includes(sides)) {
+        return { content: [{ type: "text", text: "sides must be 6 or 10" }], isError: true };
+      }
+      if (numDice < 1) {
+        return { content: [{ type: "text", text: "numDice must be at least 1" }], isError: true };
+      }
+
+      const isSkillCheck = numDice === 1 && sides === 10;
+      const { rolls, diceTotal, critResult } = isSkillCheck ? rollSkillCheck() : rollGeneric(numDice, sides);
+      const total = diceTotal + modifier;
+      const critPrefix =
+        critResult === "success" ? "Critical Success! " : critResult === "failure" ? "Critical Failure! " : "";
+      const summary = `${critPrefix}Rolled ${total}! (${formatDiceBreakdown(rolls, sides, critResult)}${formatModifier(modifier)})`;
+
+      return { content: [{ type: "text", text: JSON.stringify({ total, summary, critResult }) }] };
     },
   );
 

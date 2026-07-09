@@ -78,6 +78,17 @@ export async function sendMessage(conversationId, content) {
   if (error) throw new Error(error);
 }
 
+export async function submitRoll(conversationId, payload) {
+  const res = await fetch(`${API_BASE}/${conversationId}/roll`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    credentials: "include",
+    body: JSON.stringify(payload),
+  });
+  const error = await parseErrorOr(res, "Failed to roll");
+  if (error) throw new Error(error);
+}
+
 export async function requestReply(conversationId) {
   const res = await fetch(`${API_BASE}/${conversationId}/respond`, {
     method: "POST",

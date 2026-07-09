@@ -29,10 +29,28 @@ function buildPlayerRoster(characterNames) {
   return `The two players are ${names}.`;
 }
 
+const CACHE_CONTROL = { type: "ephemeral" };
+
 export async function generateReply(history, characterNames = null) {
-  const system = `${loadSystemPrompt()}\n\n${buildPlayerRoster(characterNames)}`;
+  const systemText = `${loadSystemPrompt()}\n\n${buildPlayerRoster(characterNames)}`;
+  const system = [{ type: "text", text: systemText, cache_control: CACHE_CONTROL }];
+
   const tools = await getMcpTools();
+  if (tools.length > 0) {
+    tools[tools.length - 1] = { ...tools[tools.length - 1], cache_control: CACHE_CONTROL };
+  }
+
   const messages = toAnthropicMessages(history);
+  // Cache everything through the prior exchange — only the newest turn (and
+  // this call's reply) needs to be processed fresh each time, since the
+  // full transcript gets resent on every "Ask the DM" click.
+  if (messages.length > 1) {
+    const idx = messages.length - 2;
+    messages[idx] = {
+      ...messages[idx],
+      content: [{ type: "text", text: messages[idx].content, cache_control: CACHE_CONTROL }],
+    };
+  }
 
   for (let round = 0; round < MAX_TOOL_ROUNDTRIPS; round++) {
     const response = await client.messages.create({

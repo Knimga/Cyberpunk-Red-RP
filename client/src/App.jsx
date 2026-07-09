@@ -4,6 +4,7 @@ import { listConversations } from "./api/conversations";
 import LoginScreen from "./LoginScreen";
 import Sidebar from "./Sidebar";
 import ChatView from "./ChatView";
+import DiceRoller from "./DiceRoller";
 import "./App.css";
 
 function App() {
@@ -67,6 +68,7 @@ function App() {
         onConversationCreated={handleConversationCreated}
         onActivity={refreshConversations}
       />
+      <DiceRoller conversationId={selectedConversationId} />
     </div>
   );
 }

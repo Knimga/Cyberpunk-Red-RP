@@ -47,6 +47,7 @@ export default function Sidebar({
 
   return (
     <nav id="sidebar">
+      <img src="/cyberpunk-red-logo.png" alt="Cyberpunk Red" id="sidebar-logo" />
       <button type="button" id="new-main-story" onClick={() => setShowMainStoryModal(true)}>
         + New Main Story
       </button>

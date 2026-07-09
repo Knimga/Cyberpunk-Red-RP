@@ -50,6 +50,13 @@
   text-align: left;
 }
 
+#sidebar-logo {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin-bottom: 12px;
+}
+
 #new-convo,
 #new-main-story {
   display: block;
@@ -63,6 +70,11 @@
   text-align: left;
   cursor: pointer;
   margin-bottom: 8px;
+}
+
+#new-convo:hover,
+#new-main-story:hover {
+  background: rgba(128, 128, 128, 0.15);
 }
 
 .main-story-icon {
@@ -354,4 +366,64 @@
   font-size: 14px;
   padding: 8px 16px;
   border-radius: 6px;
+}
+
+#dice-roller {
+  width: 280px;
+  flex-shrink: 0;
+  height: 100vh;
+  overflow-y: auto;
+  border-left: 1px solid var(--border, #2e303a);
+  border-right: 1px solid var(--border, #2e303a);
+  box-sizing: border-box;
+  padding: 12px 8px;
+  text-align: left;
+}
+
+#dice-roller h2 {
+  font-size: 14px;
+  margin: 0 0 12px;
+}
+
+#dice-roller label {
+  display: block;
+  font-size: 12px;
+  opacity: 0.8;
+  margin-bottom: 10px;
+}
+
+#dice-roller select,
+#dice-roller input {
+  display: block;
+  width: 100%;
+  font-size: 14px;
+  padding: 8px 10px;
+  margin-top: 4px;
+  border-radius: 6px;
+  border: 1px solid var(--border, #444);
+  background: var(--bg);
+  color: inherit;
+  box-sizing: border-box;
+}
+
+#dice-roller button {
+  display: block;
+  width: 100%;
+  font-size: 14px;
+  font-weight: 600;
+  padding: 10px;
+  border-radius: 6px;
+  border: 1px solid var(--border, #444);
+  cursor: pointer;
+}
+
+#dice-roller button:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+#dice-roller [role="alert"] {
+  color: #e05252;
+  font-size: 13px;
+  margin-bottom: 10px;
 }

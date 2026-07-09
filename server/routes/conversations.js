@@ -6,6 +6,7 @@ import { requireAuth } from "../middleware/requireAuth.js";
 import { users } from "../config/users.js";
 import { subscribe, publish } from "../lib/broadcaster.js";
 import { generateReply } from "../lib/claude.js";
+import { rollSkillCheck, rollGeneric, formatModifier, formatDiceBreakdown } from "../../mcp/dice.js";
 
 const router = Router();
 const MAX_CONVERSATIONS = 50;
@@ -35,6 +36,36 @@ async function assertUnderConversationCap(res) {
   }
   return true;
 }
+
+// A conversation-scoped message is always attributed to the poster's
+// character name in a Main Story conversation, or their username otherwise
+// — shared by the plain send route and the dice-roll route below.
+function resolveSender(conversation, username) {
+  return conversation?.isMainStory ? (conversation.characterNames?.[username] ?? username) : username;
+}
+
+async function insertUserMessage(conversationId, sender, content) {
+  const [saved] = await db
+    .insert(messages)
+    .values({ conversationId, sender, role: "user", content })
+    .returning();
+
+  await db.update(conversations).set({ lastMessageAt: saved.createdAt }).where(eq(conversations.id, conversationId));
+
+  publish(conversationId, saved);
+  return saved;
+}
+
+// Server-side source of truth for what a roll type needs and looks like —
+// the frontend's disabled ROLL button is a convenience, this is the guard.
+const ROLL_TYPES = {
+  SKILL_CHECK: { label: "SKILL CHECK", sides: 10, requiresFreeText: true },
+  SKILL_CHECK_OPPOSING: { label: "SKILL CHECK (OPPOSING)", sides: 10, requiresFreeText: true },
+  ATTACK_MELEE: { label: "ATTACK ROLL (MELEE)", sides: 10, requiresFreeText: true },
+  ATTACK_RANGED: { label: "ATTACK ROLL (RANGED)", sides: 10, requiresFreeText: true },
+  DAMAGE: { label: "DAMAGE ROLL", sides: 6, requiresFreeText: true, requiresNumDice: true },
+  DEFENSE_MELEE: { label: "DEFENSE ROLL (MELEE)", sides: 10, requiresFreeText: false },
+};
 
 router.get("/", async (req, res) => {
   const rows = await db
@@ -162,26 +193,49 @@ router.post("/:id/messages", async (req, res) => {
     .from(conversations)
     .where(eq(conversations.id, req.params.id));
 
-  const sender = conversation?.isMainStory
-    ? conversation.characterNames?.[req.user.username] ?? req.user.username
-    : req.user.username;
+  const sender = resolveSender(conversation, req.user.username);
+  await insertUserMessage(req.params.id, sender, content.trim());
 
-  const [saved] = await db
-    .insert(messages)
-    .values({
-      conversationId: req.params.id,
-      sender,
-      role: "user",
-      content: content.trim(),
-    })
-    .returning();
+  res.status(202).json({ status: "sent" });
+});
 
-  await db
-    .update(conversations)
-    .set({ lastMessageAt: saved.createdAt })
+router.post("/:id/roll", async (req, res) => {
+  const { rollType, modifier, freeText, numDice } = req.body ?? {};
+
+  const rollDef = ROLL_TYPES[rollType];
+  if (!rollDef) {
+    return res.status(400).json({ error: "Invalid roll type" });
+  }
+  if (typeof modifier !== "number" || !Number.isInteger(modifier)) {
+    return res.status(400).json({ error: "A modifier is required" });
+  }
+  if (rollDef.requiresFreeText && (typeof freeText !== "string" || !freeText.trim())) {
+    return res.status(400).json({ error: "This roll requires a weapon/skill description" });
+  }
+  if (rollDef.requiresNumDice && (typeof numDice !== "number" || !Number.isInteger(numDice) || numDice < 1)) {
+    return res.status(400).json({ error: "Number of d6 is required for a damage roll" });
+  }
+
+  const effectiveNumDice = rollDef.requiresNumDice ? numDice : 1;
+  const isSkillCheckShape = effectiveNumDice === 1 && rollDef.sides === 10;
+  const { rolls, diceTotal, critResult } = isSkillCheckShape
+    ? rollSkillCheck()
+    : rollGeneric(effectiveNumDice, rollDef.sides);
+  const total = diceTotal + modifier;
+
+  const critSuffix = critResult === "success" ? " CRITICAL!" : critResult === "failure" ? " CRITICAL FAILURE!" : "";
+  const freeTextPart = rollDef.requiresFreeText ? ` (${freeText.trim()})` : "";
+  const breakdown = formatDiceBreakdown(rolls, rollDef.sides, critResult);
+  const content = `${rollDef.label}${freeTextPart} - ROLLED ${total}!${critSuffix} (${breakdown}${formatModifier(modifier)})`;
+
+  const [conversation] = await db
+    .select({ isMainStory: conversations.isMainStory, characterNames: conversations.characterNames })
+    .from(conversations)
     .where(eq(conversations.id, req.params.id));
 
-  publish(req.params.id, saved);
+  const sender = resolveSender(conversation, req.user.username);
+  await insertUserMessage(req.params.id, sender, content);
+
   res.status(202).json({ status: "sent" });
 });
 
