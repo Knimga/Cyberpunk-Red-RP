@@ -181,6 +181,7 @@
   flex-direction: column;
   flex: 1;
   height: 100vh;
+  min-height: 0;
   box-sizing: border-box;
 }
 
@@ -188,6 +189,7 @@
   display: flex;
   flex-direction: column;
   flex: 1;
+  min-height: 0;
   width: 700px;
   max-width: 100%;
   margin: 0 auto;
@@ -197,10 +199,26 @@
 
 #messages {
   flex: 1;
+  min-height: 0;
   overflow-y: auto;
   list-style: none;
-  padding: 0;
+  padding: 0 20px 0 0;
   margin: 0 0 12px;
+  scrollbar-width: thin;
+  scrollbar-color: #252525 transparent;
+}
+
+#messages::-webkit-scrollbar {
+  width: 8px;
+}
+
+#messages::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+#messages::-webkit-scrollbar-thumb {
+  background-color: #5a5a5a;
+  border-radius: 4px;
 }
 
 #messages li {
