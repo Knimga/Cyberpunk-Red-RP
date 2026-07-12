@@ -25,14 +25,26 @@ export async function createConversation(content) {
   return res.json();
 }
 
-export async function createMainStory(characterNames) {
+export async function createMainStory(characterNames, characterDetails) {
   const res = await fetch(`${API_BASE}/main-story`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     credentials: "include",
-    body: JSON.stringify({ characterNames }),
+    body: JSON.stringify({ characterNames, characterDetails }),
   });
   const error = await parseErrorOr(res, "Failed to create Main Story");
+  if (error) throw new Error(error);
+  return res.json();
+}
+
+export async function uploadAvatar(conversationId, dataUrl) {
+  const res = await fetch(`${API_BASE}/${conversationId}/avatar`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    credentials: "include",
+    body: JSON.stringify({ image: dataUrl }),
+  });
+  const error = await parseErrorOr(res, "Failed to upload avatar");
   if (error) throw new Error(error);
   return res.json();
 }

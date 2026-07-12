@@ -37,7 +37,9 @@ const PORT = process.env.PORT || 3001;
 const CLIENT_ORIGIN = process.env.CLIENT_ORIGIN || "http://localhost:5173";
 
 app.use(cors({ origin: CLIENT_ORIGIN, credentials: true }));
-app.use(express.json());
+// 5mb, not the 100kb default — a base64-encoded 3MB avatar image (the
+// avatar upload route's own limit) comes in around 4MB over the wire.
+app.use(express.json({ limit: "5mb" }));
 app.use(cookieParser(SESSION_SECRET));
 
 app.use("/api/auth", authRouter);

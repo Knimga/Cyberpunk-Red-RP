@@ -6,6 +6,8 @@ export const conversations = pgTable("conversations", {
   isMain: boolean("is_main").notNull().default(false),
   isMainStory: boolean("is_main_story").notNull().default(false),
   characterNames: jsonb("character_names"), // { "<username>": "<character name>" }
+  characterDetails: jsonb("character_details"), // { "<username>": { "role": "<Role>", "level": <1-20> } }
+  avatarImages: jsonb("avatar_images"), // { "<username>": "<data URL>" }, mutable, unlike the fields above
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   lastMessageAt: timestamp("last_message_at", { withTimezone: true }).notNull().defaultNow(),
 });

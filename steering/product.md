@@ -26,7 +26,12 @@ A shared web app for two players to collaboratively roleplay with Claude as the 
 - Dark theme, gray-dominant
 - Minimalistic
 - Mimic the UI of Claude.ai
-- Gently scrolling text for Claude responses
+- GM replies reveal word-by-word with a fade-in as they arrive live (not replayed when reloading history) — `client/src/AnimatedGMReply.jsx`
+
+## UI Layout
+- Left vertical panel: conversation list and conversation management
+- Central area: selected conversation and messages; main interation
+- Right vertical panel: user in-game tools and character-specific displays; column of components separated by h-rules
 
 ## Post-MVP (Long-Term Goals)
 - Full Cyberpunk Red game system integration

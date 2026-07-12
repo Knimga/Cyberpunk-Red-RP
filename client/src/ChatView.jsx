@@ -6,6 +6,7 @@ import {
   requestReply,
   subscribeToEvents,
 } from "./api/conversations";
+import AnimatedGMReply from "./AnimatedGMReply";
 
 // Renders **bold** and *italic* asterisk markup as <strong>/<em> instead of
 // showing the literal asterisks. Not full markdown — just what the DM's
@@ -28,6 +29,11 @@ export default function ChatView({ username, conversationId, myCharacterName, on
   const [draft, setDraft] = useState("");
   const [notice, setNotice] = useState(null);
   const [awaitingReply, setAwaitingReply] = useState(false);
+  // GM messages that arrived live over SSE this session — only these get
+  // the typewriter/fade-in animation. History loaded on mount or on a
+  // conversation switch renders instantly, so revisiting a long
+  // conversation never forces a replay.
+  const [liveMessageIds, setLiveMessageIds] = useState(() => new Set());
   const bottomRef = useRef(null);
   const textareaRef = useRef(null);
 
@@ -37,6 +43,7 @@ export default function ChatView({ username, conversationId, myCharacterName, on
     setMessages([]);
     setAwaitingReply(false);
     setNotice(null);
+    setLiveMessageIds(new Set());
 
     if (!conversationId) return;
 
@@ -57,6 +64,7 @@ export default function ChatView({ username, conversationId, myCharacterName, on
         setMessages((prev) => [...prev, message]);
         if (message.role === "assistant") {
           setAwaitingReply(false);
+          setLiveMessageIds((prev) => new Set(prev).add(message.id));
         }
         onActivity?.();
       });
@@ -134,7 +142,13 @@ export default function ChatView({ username, conversationId, myCharacterName, on
           {messages.map((m) => (
             <li key={m.id} className={m.role}>
               <span className="sender">{m.sender}</span>
-              <div className="bubble">{formatContent(m.content)}</div>
+              <div className="bubble">
+                {m.role === "assistant" && liveMessageIds.has(m.id) ? (
+                  <AnimatedGMReply text={m.content} />
+                ) : (
+                  formatContent(m.content)
+                )}
+              </div>
             </li>
           ))}
           {awaitingReply && (

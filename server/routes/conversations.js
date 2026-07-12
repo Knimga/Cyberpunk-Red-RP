@@ -11,6 +11,23 @@ import { rollSkillCheck, rollGeneric, formatModifier, formatDiceBreakdown } from
 const router = Router();
 const MAX_CONVERSATIONS = 50;
 
+const ROLES = [
+  "Rockerboy",
+  "Solo",
+  "Netrunner",
+  "Tech",
+  "Medtech",
+  "Media",
+  "Exec",
+  "Lawman",
+  "Fixer",
+  "Nomad",
+];
+
+const MAX_AVATAR_BYTES = 3 * 1024 * 1024;
+const ALLOWED_AVATAR_TYPES = ["image/png", "image/jpeg", "image/gif", "image/webp"];
+const AVATAR_DATA_URL_RE = new RegExp(`^data:(${ALLOWED_AVATAR_TYPES.join("|")});base64,(.+)$`);
+
 router.use(requireAuth);
 
 function defaultConversationName() {
@@ -74,6 +91,8 @@ router.get("/", async (req, res) => {
       name: conversations.name,
       isMainStory: conversations.isMainStory,
       characterNames: conversations.characterNames,
+      characterDetails: conversations.characterDetails,
+      avatarImages: conversations.avatarImages,
       lastMessageAt: conversations.lastMessageAt,
     })
     .from(conversations)
@@ -107,10 +126,20 @@ router.post("/", async (req, res) => {
 
 router.post("/main-story", async (req, res) => {
   const characterNames = req.body?.characterNames ?? {};
+  const characterDetails = req.body?.characterDetails ?? {};
 
-  const missing = users.some((u) => !characterNames[u.username] || !String(characterNames[u.username]).trim());
-  if (missing) {
+  const missingName = users.some((u) => !characterNames[u.username] || !String(characterNames[u.username]).trim());
+  if (missingName) {
     return res.status(400).json({ error: "A character name is required for each player" });
+  }
+
+  const invalidDetails = users.some((u) => {
+    const details = characterDetails[u.username] ?? {};
+    const level = Number(details.level);
+    return !ROLES.includes(details.role) || !Number.isInteger(level) || level < 1 || level > 20;
+  });
+  if (invalidDetails) {
+    return res.status(400).json({ error: "A valid role and level (1-20) are required for each player" });
   }
 
   if (!(await assertUnderConversationCap(res))) return;
@@ -119,10 +148,19 @@ router.post("/main-story", async (req, res) => {
     users.map((u) => [u.username, capitalize(String(characterNames[u.username]))]),
   );
   const name = users.map((u) => capitalized[u.username]).join(" & ");
+  const details = Object.fromEntries(
+    users.map((u) => [u.username, { role: characterDetails[u.username].role, level: Number(characterDetails[u.username].level) }]),
+  );
 
   const [conversation] = await db
     .insert(conversations)
-    .values({ name, isMainStory: true, characterNames: capitalized, lastMessageAt: new Date() })
+    .values({
+      name,
+      isMainStory: true,
+      characterNames: capitalized,
+      characterDetails: details,
+      lastMessageAt: new Date(),
+    })
     .returning();
 
   res.status(201).json({ id: conversation.id, name: conversation.name, isMainStory: true });
@@ -199,6 +237,38 @@ router.post("/:id/messages", async (req, res) => {
   res.status(202).json({ status: "sent" });
 });
 
+router.post("/:id/avatar", async (req, res) => {
+  const { image } = req.body ?? {};
+
+  const [conversation] = await db
+    .select({ isMainStory: conversations.isMainStory, avatarImages: conversations.avatarImages })
+    .from(conversations)
+    .where(eq(conversations.id, req.params.id));
+
+  if (!conversation) {
+    return res.status(404).json({ error: "Conversation not found" });
+  }
+  if (!conversation.isMainStory) {
+    return res.status(400).json({ error: "Avatars are only supported for Main Story conversations" });
+  }
+
+  const match = typeof image === "string" ? image.match(AVATAR_DATA_URL_RE) : null;
+  if (!match) {
+    return res.status(400).json({ error: "Image must be a PNG, JPEG, GIF, or WEBP" });
+  }
+
+  const byteLength = Buffer.byteLength(match[2], "base64");
+  if (byteLength > MAX_AVATAR_BYTES) {
+    return res.status(400).json({ error: "Image must be 3MB or smaller" });
+  }
+
+  const avatarImages = { ...(conversation.avatarImages ?? {}), [req.user.username]: image };
+
+  await db.update(conversations).set({ avatarImages }).where(eq(conversations.id, req.params.id));
+
+  res.json({ avatarImages });
+});
+
 router.post("/:id/roll", async (req, res) => {
   const { rollType, modifier, freeText, numDice } = req.body ?? {};
 
@@ -223,7 +293,7 @@ router.post("/:id/roll", async (req, res) => {
     : rollGeneric(effectiveNumDice, rollDef.sides);
   const total = diceTotal + modifier;
 
-  const critSuffix = critResult === "success" ? " CRITICAL!" : critResult === "failure" ? " CRITICAL FAILURE!" : "";
+  const critSuffix = critResult === "success" ? " CRITICAL SUCCESS!" : critResult === "failure" ? " CRITICAL FAILURE!" : "";
   const freeTextPart = rollDef.requiresFreeText ? ` (${freeText.trim()})` : "";
   const breakdown = formatDiceBreakdown(rolls, rollDef.sides, critResult);
   const content = `${rollDef.label}${freeTextPart} - ROLLED ${total}!${critSuffix} (${breakdown}${formatModifier(modifier)})`;
@@ -257,7 +327,7 @@ router.post("/:id/respond", async (req, res) => {
 
   try {
     const [conversation] = await db
-      .select({ characterNames: conversations.characterNames })
+      .select({ characterNames: conversations.characterNames, characterDetails: conversations.characterDetails })
       .from(conversations)
       .where(eq(conversations.id, conversationId));
 
@@ -267,7 +337,7 @@ router.post("/:id/respond", async (req, res) => {
       .where(eq(messages.conversationId, conversationId))
       .orderBy(asc(messages.createdAt));
 
-    const replyText = await generateReply(history, conversation?.characterNames ?? null);
+    const replyText = await generateReply(history, conversation?.characterNames ?? null, conversation?.characterDetails ?? null);
 
     const [saved] = await db
       .insert(messages)

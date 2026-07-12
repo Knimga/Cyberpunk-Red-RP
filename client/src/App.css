@@ -70,6 +70,7 @@
   text-align: left;
   cursor: pointer;
   margin-bottom: 8px;
+  transition: background-color 0.15s ease;
 }
 
 #new-convo:hover,
@@ -94,6 +95,7 @@
   gap: 4px;
   border-radius: 6px;
   padding: 2px 4px;
+  transition: background-color 0.15s ease;
 }
 
 #sidebar li:hover,
@@ -141,6 +143,7 @@
   padding: 4px 6px;
   font-size: 16px;
   line-height: 1;
+  transition: opacity 0.15s ease;
 }
 
 .conversation-menu .ellipsis:hover {
@@ -170,6 +173,7 @@
   padding: 8px 12px;
   font-size: 14px;
   cursor: pointer;
+  transition: background-color 0.15s ease;
 }
 
 .menu-popover button:hover {
@@ -264,6 +268,20 @@
 #messages li.assistant .bubble {
   max-width: 100%;
   text-align: left;
+  color: #b5b5b5;
+}
+
+.fade-in-word {
+  animation: fadeInWord 0.4s ease-out;
+}
+
+@keyframes fadeInWord {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
 }
 
 #messages li.pending {
@@ -355,7 +373,8 @@
   margin-bottom: 12px;
 }
 
-.modal-panel input {
+.modal-panel input,
+.modal-panel select {
   display: block;
   width: 100%;
   font-size: 14px;
@@ -366,6 +385,12 @@
   background: var(--bg);
   color: inherit;
   box-sizing: border-box;
+}
+
+.modal-panel hr {
+  border: none;
+  border-top: 1px solid var(--border, #444);
+  margin: 20px 0;
 }
 
 .modal-panel [role="alert"] {
@@ -386,7 +411,7 @@
   border-radius: 6px;
 }
 
-#dice-roller {
+#right-panel {
   width: 280px;
   flex-shrink: 0;
   height: 100vh;
@@ -396,11 +421,87 @@
   box-sizing: border-box;
   padding: 12px 8px;
   text-align: left;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
 }
 
-#dice-roller h2 {
-  font-size: 14px;
+#character-name-header {
+  display: block;
+  text-align: center;
+  text-transform: uppercase;
+  font-size: 125%;
+  color: lightgray;
+  text-shadow: 0 0 10px rgba(0, 200, 255, 0.8);
+}
+
+#avatar-upload {
+  display: flex;
+  justify-content: center;
+}
+
+.avatar-frame {
+  width: 250px;
+  height: 300px;
+  flex-shrink: 0;
+  box-sizing: border-box;
+  overflow: hidden;
+  border-radius: 6px;
+  border: 1px solid var(--border, #444);
+  background: rgba(255, 255, 255, 0.03);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+
+.avatar-frame:hover {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.avatar-frame img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.avatar-placeholder {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  color: gray;
+  font-size: 12px;
+}
+
+#avatar-upload [role="alert"] {
+  color: #e05252;
+  font-size: 12px;
+  text-align: center;
+  margin: 6px 0 0;
+}
+
+#character-role-level {
+  display: block;
+  text-align: center;
+  margin: -12px 0 0;
+  font-size: 12px;
+  font-style: italic;
+  color: gray;
+}
+
+#right-panel hr {
+  width: 100%;
+  border: none;
+  border-top: 1px solid var(--border, #2e303a);
+  margin: 0;
+}
+
+#dice-roller strong {
+  display: block;
   margin: 0 0 12px;
+  text-align: center;
 }
 
 #dice-roller label {

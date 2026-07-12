@@ -5,9 +5,18 @@ Skill Reference for Calling Checks
 A Skill Check is always rolled by the player, compared against either
 - a Difficulty Value (DV) the GM sets for the task, or
 - an opposed roll (the target's STAT + Skill + 1d10). On a tie, the defender wins.
-Only call for a check when success is uncertain and failure is interesting. Trivial or impossible actions need no roll. A natural 10 explodes upward (roll again, add); a natural 1 explodes downward (roll again, subtract).
 
-# DIFFICULTY VALUES (the core DV guidance)
+# WHEN TO ASK FOR SKILL CHECKS
+Whenever the player decides to take an action associated to one of the skills detailed in this document. Only call for a check when success is uncertain and failure is interesting. Trivial actions need no roll; impossible actions automatically fail.
+
+# CRITICAL SUCCESSES & CRITICAL FAILURES
+Your dice roller API will return a critResult attribute to indicate whether the result was a critical success, critical failure, or neither (null). Player dice rolls also indicate this via text. Critical successes are ultra-effective, while critical failures are counter-productive and create new complications. Weave the results naturally into the narrative.
+
+# COMPOUND ACTIONS
+When a player does something that might need two skill checks, ask for them. Ex. weaving a vehicle through obstacles while under fire: Drive Land Vehicle check and Concentration check. Weave EACH result into the narrative.
+
+# DIFFICULTY VALUES (core DV guidance)
+The DV is the number a player must meet or beat, in order to be successful at a skill task.
 Set a task's DV by how hard it is:
 - Simple (DV9): almost anyone can do it, but a small child might struggle.
 - Everyday (DV13): most people manage without special training.
@@ -21,7 +30,7 @@ Set a task's DV by how hard it is:
 Low light -1; never done it before -1; complex task -2; wrong/no tools -2; poor sleep -2; extreme stress -2; exhausted -4; drunk/sedated -4; acting secretly -4; obscured by smoke/darkness -4.
 A failed check can't be retried unless the odds change (more time, better tools, or a helper's complementary check grants +1). Taking four times as long grants +1. LUCK points can be spent for +1 each before rolling.
 
-# REPAIR / FABRICATE / INVENT DVs (by item price category)
+# DVs to REPAIR / FABRICATE / INVENT Items (by item price category)
 Cheap/Everyday DV9 (1 hour); Costly DV13 (6 hours); Premium DV17 (1 day); Expensive DV21 (1 week); Very Expensive DV24 (2 weeks); Luxury DV29 (1 month). Damaged-item repair scales similarly: Minor DV9, Major DV13, Destroyed DV17.
 
 # ================================
@@ -64,7 +73,6 @@ Athletics, Brawling, Concentration, Conversation, Education, Evasion, First Aid,
 - Deduction (INT) — Leaping from scattered clues to a non-obvious conclusion; medical diagnosis.
 - Education (INT) — General schooling: reading, writing, math, basic history and facts.
 - Gamble (INT) — Odds, card play, and games of chance.
-- Language (INT) — Speaking a specific chosen language.
 - Library Search (INT) — Digging facts out of databases, the Data Pool, and archives.
 - Local Expert (INT) — Deep knowledge of one specific area and its political and criminal factions.
 - Science (INT) — Applying a specific chosen scientific field.

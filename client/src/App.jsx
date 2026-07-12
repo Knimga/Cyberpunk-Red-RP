@@ -4,7 +4,7 @@ import { listConversations } from "./api/conversations";
 import LoginScreen from "./LoginScreen";
 import Sidebar from "./Sidebar";
 import ChatView from "./ChatView";
-import DiceRoller from "./DiceRoller";
+import RightPanel from "./RightPanel";
 import "./App.css";
 
 function App() {
@@ -68,7 +68,13 @@ function App() {
         onConversationCreated={handleConversationCreated}
         onActivity={refreshConversations}
       />
-      <DiceRoller conversationId={selectedConversationId} />
+      <RightPanel
+        conversationId={selectedConversationId}
+        myCharacterName={selectedConversation?.characterNames?.[session.username]}
+        myCharacterDetails={selectedConversation?.characterDetails?.[session.username]}
+        myAvatarUrl={selectedConversation?.avatarImages?.[session.username]}
+        onAvatarUploaded={refreshConversations}
+      />
     </div>
   );
 }

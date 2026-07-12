@@ -21,18 +21,25 @@ function loadSystemPrompt() {
 // `characterNames` is the Main Story `{ username: characterName }` map when
 // the conversation is one — Claude gets told the in-fiction names instead of
 // real usernames so it stays in-character. Regular conversations pass
-// `null` and get the existing real-username behavior.
-function buildPlayerRoster(characterNames) {
-  const names = characterNames
-    ? Object.values(characterNames).join(" and ")
-    : users.map((u) => u.username).join(" and ");
-  return `The two players are ${names}.`;
+// `null` and get the existing real-username behavior. `characterDetails` is
+// the matching `{ username: { role, level } }` map, if present — only the
+// role is folded into the roster line (not level), so Claude knows what kind
+// of character it's addressing without a player ever having to say so.
+function buildPlayerRoster(characterNames, characterDetails) {
+  if (!characterNames) {
+    return `The two players are ${users.map((u) => u.username).join(" and ")}.`;
+  }
+  const names = Object.entries(characterNames).map(([username, name]) => {
+    const role = characterDetails?.[username]?.role;
+    return role ? `${name} (${role})` : name;
+  });
+  return `The two players are ${names.join(" and ")}.`;
 }
 
 const CACHE_CONTROL = { type: "ephemeral" };
 
-export async function generateReply(history, characterNames = null) {
-  const systemText = `${loadSystemPrompt()}\n\n${buildPlayerRoster(characterNames)}`;
+export async function generateReply(history, characterNames = null, characterDetails = null) {
+  const systemText = `${loadSystemPrompt()}\n\n${buildPlayerRoster(characterNames, characterDetails)}`;
   const system = [{ type: "text", text: systemText, cache_control: CACHE_CONTROL }];
 
   const tools = await getMcpTools();

@@ -53,8 +53,8 @@ export default function DiceRoller({ conversationId }) {
   }
 
   return (
-    <nav id="dice-roller">
-      <h2>Dice Roller</h2>
+    <section id="dice-roller">
+      <strong>Dice Roller</strong>
 
       <label>
         Roll type
@@ -94,6 +94,6 @@ export default function DiceRoller({ conversationId }) {
       <button type="button" onClick={handleRoll} disabled={!canRoll || rolling}>
         {rolling ? "Rolling..." : "ROLL"}
       </button>
-    </nav>
+    </section>
   );
 }
