@@ -25,7 +25,19 @@ function loadSystemPrompt() {
 // the matching `{ username: { role, level } }` map, if present — only the
 // role is folded into the roster line (not level), so Claude knows what kind
 // of character it's addressing without a player ever having to say so.
-function buildPlayerRoster(characterNames, characterDetails) {
+// `characterDescriptions`/`characterGear` are the matching `{ username: text }`
+// maps — each appended as its own block via `formatFieldBlock`, skipping
+// anyone who hasn't saved one, so an empty party doesn't add empty noise to
+// every prompt.
+function formatFieldBlock(heading, characterNames, fieldValues) {
+  const lines = Object.entries(characterNames)
+    .map(([username, name]) => [name, fieldValues?.[username]])
+    .filter(([, value]) => value)
+    .map(([name, value]) => `- ${name}: ${value}`);
+  return lines.length > 0 ? `\n\n${heading}:\n${lines.join("\n")}` : "";
+}
+
+function buildPlayerRoster(characterNames, characterDetails, characterDescriptions, characterGear) {
   if (!characterNames) {
     return `The two players are ${users.map((u) => u.username).join(" and ")}.`;
   }
@@ -33,13 +45,28 @@ function buildPlayerRoster(characterNames, characterDetails) {
     const role = characterDetails?.[username]?.role;
     return role ? `${name} (${role})` : name;
   });
-  return `The two players are ${names.join(" and ")}.`;
+  let roster = `The two players are ${names.join(" and ")}.`;
+
+  roster += formatFieldBlock(
+    "Physical descriptions (for how NPCs might react to their appearance)",
+    characterNames,
+    characterDescriptions,
+  );
+  roster += formatFieldBlock("Weapons & Gear", characterNames, characterGear);
+
+  return roster;
 }
 
 const CACHE_CONTROL = { type: "ephemeral" };
 
-export async function generateReply(history, characterNames = null, characterDetails = null) {
-  const systemText = `${loadSystemPrompt()}\n\n${buildPlayerRoster(characterNames, characterDetails)}`;
+export async function generateReply(
+  history,
+  characterNames = null,
+  characterDetails = null,
+  characterDescriptions = null,
+  characterGear = null,
+) {
+  const systemText = `${loadSystemPrompt()}\n\n${buildPlayerRoster(characterNames, characterDetails, characterDescriptions, characterGear)}`;
   const system = [{ type: "text", text: systemText, cache_control: CACHE_CONTROL }];
 
   const tools = await getMcpTools();

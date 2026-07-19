@@ -63,6 +63,7 @@ function App() {
       />
       <ChatView
         username={session.username}
+        isAdmin={session.isAdmin}
         conversationId={selectedConversationId}
         myCharacterName={selectedConversation?.characterNames?.[session.username]}
         onConversationCreated={handleConversationCreated}
@@ -74,6 +75,10 @@ function App() {
         myCharacterDetails={selectedConversation?.characterDetails?.[session.username]}
         myAvatarUrl={selectedConversation?.avatarImages?.[session.username]}
         onAvatarUploaded={refreshConversations}
+        myDescription={selectedConversation?.characterDescriptions?.[session.username]}
+        onDescriptionSaved={refreshConversations}
+        myGear={selectedConversation?.characterGear?.[session.username]}
+        onGearSaved={refreshConversations}
       />
     </div>
   );

@@ -271,6 +271,54 @@
   color: #b5b5b5;
 }
 
+.edited-label {
+  font-size: 11px;
+  opacity: 0.5;
+  font-style: italic;
+  margin-left: 6px;
+}
+
+.edit-textarea {
+  width: 70%;
+  font: inherit;
+  line-height: 1.4;
+  padding: 10px 16px;
+  border-radius: 18px;
+  border: 1px solid var(--border, #444);
+  background: #111;
+  color: #fff;
+  resize: none;
+  box-sizing: border-box;
+}
+
+.message-actions {
+  display: flex;
+  gap: 6px;
+  margin-top: 4px;
+  opacity: 0;
+  transition: opacity 0.12s ease;
+}
+
+#messages li:hover .message-actions {
+  opacity: 1;
+}
+
+.message-actions button {
+  background: none;
+  border: none;
+  color: inherit;
+  opacity: 0.6;
+  cursor: pointer;
+  padding: 2px 4px;
+  font-size: 13px;
+  line-height: 1;
+  transition: opacity 0.12s ease;
+}
+
+.message-actions button:hover {
+  opacity: 1;
+}
+
 .fade-in-word {
   animation: fadeInWord 0.4s ease-out;
 }
@@ -479,6 +527,86 @@
   color: #e05252;
   font-size: 12px;
   text-align: center;
+  margin: 6px 0 0;
+}
+
+.character-text-field {
+  display: flex;
+  justify-content: center;
+}
+
+.character-text-field.expanded {
+  display: block;
+}
+
+.field-toggle {
+  font-size: 13px;
+  padding: 6px 12px;
+  border-radius: 6px;
+  border: 1px solid var(--border, #444);
+  background: none;
+  color: inherit;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+
+.field-toggle:hover {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.character-text-field textarea {
+  display: block;
+  width: 100%;
+  min-height: 110px;
+  font: inherit;
+  line-height: 1.4;
+  padding: 8px 10px;
+  border-radius: 6px;
+  border: 1px solid var(--border, #444);
+  background: var(--bg);
+  color: inherit;
+  resize: vertical;
+  box-sizing: border-box;
+}
+
+.field-meta {
+  display: flex;
+  justify-content: flex-end;
+  font-size: 11px;
+  opacity: 0.6;
+  margin-top: 4px;
+}
+
+.field-meta .at-limit {
+  color: #e05252;
+  opacity: 1;
+}
+
+.field-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.field-actions button {
+  font-size: 13px;
+  padding: 6px 12px;
+  border-radius: 6px;
+  border: 1px solid var(--border, #444);
+  background: none;
+  color: inherit;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+
+.field-actions button:hover {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.character-text-field [role="alert"] {
+  color: #e05252;
+  font-size: 12px;
   margin: 6px 0 0;
 }
 

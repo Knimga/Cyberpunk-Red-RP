@@ -5,6 +5,8 @@ import {
   createConversation,
   requestReply,
   subscribeToEvents,
+  editMessage,
+  deleteMessage,
 } from "./api/conversations";
 import AnimatedGMReply from "./AnimatedGMReply";
 
@@ -24,11 +26,20 @@ function formatContent(text) {
   });
 }
 
-export default function ChatView({ username, conversationId, myCharacterName, onConversationCreated, onActivity }) {
+export default function ChatView({
+  username,
+  isAdmin,
+  conversationId,
+  myCharacterName,
+  onConversationCreated,
+  onActivity,
+}) {
   const [messages, setMessages] = useState([]);
   const [draft, setDraft] = useState("");
   const [notice, setNotice] = useState(null);
   const [awaitingReply, setAwaitingReply] = useState(false);
+  const [editingId, setEditingId] = useState(null);
+  const [editDraft, setEditDraft] = useState("");
   // GM messages that arrived live over SSE this session — only these get
   // the typewriter/fade-in animation. History loaded on mount or on a
   // conversation switch renders instantly, so revisiting a long
@@ -44,6 +55,7 @@ export default function ChatView({ username, conversationId, myCharacterName, on
     setAwaitingReply(false);
     setNotice(null);
     setLiveMessageIds(new Set());
+    setEditingId(null);
 
     if (!conversationId) return;
 
@@ -60,11 +72,29 @@ export default function ChatView({ username, conversationId, myCharacterName, on
       if (cancelled) return;
       setMessages(history);
 
-      unsubscribe = subscribeToEvents(conversationId, (message) => {
-        setMessages((prev) => [...prev, message]);
-        if (message.role === "assistant") {
+      unsubscribe = subscribeToEvents(conversationId, ({ type, message }) => {
+        // "generating"/"failed" have no message row — they only toggle the
+        // shared spinner, for both players, not just whoever clicked "Ask
+        // the DM". Handled first and returned early so they don't fall into
+        // the message-list branches below or trigger onActivity for nothing.
+        if (type === "generating") {
+          setAwaitingReply(true);
+          return;
+        }
+        if (type === "failed") {
           setAwaitingReply(false);
-          setLiveMessageIds((prev) => new Set(prev).add(message.id));
+          return;
+        }
+        if (type === "updated") {
+          setMessages((prev) => prev.map((m) => (m.id === message.id ? message : m)));
+        } else if (type === "deleted") {
+          setMessages((prev) => prev.filter((m) => m.id !== message.id));
+        } else {
+          setMessages((prev) => [...prev, message]);
+          if (message.role === "assistant") {
+            setAwaitingReply(false);
+            setLiveMessageIds((prev) => new Set(prev).add(message.id));
+          }
         }
         onActivity?.();
       });
@@ -135,20 +165,88 @@ export default function ChatView({ username, conversationId, myCharacterName, on
     }
   }
 
+  // Client-side mirror of the server's lock check, for showing/hiding the
+  // edit/delete icons — the server re-checks regardless on every request, so
+  // this only controls UI visibility, not actual enforcement.
+  function isLocked(index) {
+    return messages.slice(index + 1).some((m) => m.role === "assistant");
+  }
+
+  function canModify(m, index) {
+    return m.role === "user" && (isAdmin || m.authorUsername === username) && !isLocked(index);
+  }
+
+  function startEdit(m) {
+    setEditingId(m.id);
+    setEditDraft(m.content);
+  }
+
+  async function commitEdit(messageId) {
+    const content = editDraft.trim();
+    setEditingId(null);
+    if (!content) return;
+    try {
+      await editMessage(conversationId, messageId, content);
+    } catch (err) {
+      setNotice(err.message);
+    }
+  }
+
+  function handleEditKeyDown(e, messageId) {
+    if (e.key === "Enter" && !e.shiftKey) {
+      e.preventDefault();
+      commitEdit(messageId);
+    }
+    if (e.key === "Escape") {
+      setEditingId(null);
+    }
+  }
+
+  async function handleDeleteMessage(m) {
+    if (!window.confirm("Delete this message? This can't be undone.")) return;
+    try {
+      await deleteMessage(conversationId, m.id);
+    } catch (err) {
+      setNotice(err.message);
+    }
+  }
+
   return (
     <section id="chat">
       <div className="chat-inner">
         <ul id="messages">
-          {messages.map((m) => (
+          {messages.map((m, i) => (
             <li key={m.id} className={m.role}>
               <span className="sender">{m.sender}</span>
-              <div className="bubble">
-                {m.role === "assistant" && liveMessageIds.has(m.id) ? (
-                  <AnimatedGMReply text={m.content} />
-                ) : (
-                  formatContent(m.content)
-                )}
-              </div>
+              {editingId === m.id ? (
+                <textarea
+                  className="edit-textarea"
+                  autoFocus
+                  value={editDraft}
+                  onChange={(e) => setEditDraft(e.target.value)}
+                  onBlur={() => commitEdit(m.id)}
+                  onKeyDown={(e) => handleEditKeyDown(e, m.id)}
+                />
+              ) : (
+                <div className="bubble">
+                  {m.role === "assistant" && liveMessageIds.has(m.id) ? (
+                    <AnimatedGMReply text={m.content} />
+                  ) : (
+                    formatContent(m.content)
+                  )}
+                  {m.edited && <span className="edited-label">(edited)</span>}
+                </div>
+              )}
+              {canModify(m, i) && editingId !== m.id && (
+                <div className="message-actions">
+                  <button type="button" onClick={() => startEdit(m)} aria-label="Edit message">
+                    ✎
+                  </button>
+                  <button type="button" onClick={() => handleDeleteMessage(m)} aria-label="Delete message">
+                    🗑
+                  </button>
+                </div>
+              )}
             </li>
           ))}
           {awaitingReply && (

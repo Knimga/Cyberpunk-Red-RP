@@ -1,19 +1,19 @@
 # Spec: Message Editing & Deletion
 
 ## Status
-Planned
+Implemented
 
 ## Summary
 Users can edit or delete their own messages; the admin can edit or delete either player's messages. GM (assistant) messages can never be changed by anyone. A message becomes locked — no longer editable or deletable, by anyone, including the admin — as soon as the GM has replied to anything after it, to keep the conversation's history internally consistent with what the GM actually reacted to.
 
 ## Requirements
-- [ ] A user can edit or delete their own messages (any conversation, including Main Story)
-- [ ] The admin can edit or delete either player's messages
-- [ ] GM (assistant-role) messages can never be edited or deleted, by anyone
-- [ ] A message is locked (no edit, no delete) once any GM reply exists later in the conversation than that message — this applies to everyone, including the admin
-- [ ] Edits and deletes are reflected live for both users via SSE, not just a local optimistic update
-- [ ] Deleting/editing the most recent message correctly updates the sidebar's recency sort and the "Ask the DM" availability (both already derive from message state, not new logic)
-- [ ] An edited message is visibly marked as edited, so the other player can tell its content changed after the fact
+- [x] A user can edit or delete their own messages (any conversation, including Main Story)
+- [x] The admin can edit or delete either player's messages
+- [x] GM (assistant-role) messages can never be edited or deleted, by anyone
+- [x] A message is locked (no edit, no delete) once any GM reply exists later in the conversation than that message — this applies to everyone, including the admin
+- [x] Edits and deletes are reflected live for both users via SSE, not just a local optimistic update
+- [x] Deleting/editing the most recent message correctly updates the sidebar's recency sort and the "Ask the DM" availability (both already derive from message state, not new logic)
+- [x] An edited message is visibly marked as edited, so the other player can tell its content changed after the fact
 
 ## Decisions
 - **Lock applies to everyone, including the admin.** Resolved via direct question — the alternative (admin override) risks leaving an existing GM reply referencing content that's since been changed or removed.

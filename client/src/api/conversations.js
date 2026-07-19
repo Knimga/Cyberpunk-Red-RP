@@ -49,6 +49,30 @@ export async function uploadAvatar(conversationId, dataUrl) {
   return res.json();
 }
 
+export async function saveCharacterDescription(conversationId, description) {
+  const res = await fetch(`${API_BASE}/${conversationId}/description`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    credentials: "include",
+    body: JSON.stringify({ description }),
+  });
+  const error = await parseErrorOr(res, "Failed to save description");
+  if (error) throw new Error(error);
+  return res.json();
+}
+
+export async function saveCharacterGear(conversationId, gear) {
+  const res = await fetch(`${API_BASE}/${conversationId}/gear`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    credentials: "include",
+    body: JSON.stringify({ gear }),
+  });
+  const error = await parseErrorOr(res, "Failed to save Weapons & Gear");
+  if (error) throw new Error(error);
+  return res.json();
+}
+
 export async function renameConversation(conversationId, name) {
   const res = await fetch(`${API_BASE}/${conversationId}`, {
     method: "PATCH",
@@ -87,6 +111,27 @@ export async function sendMessage(conversationId, content) {
     body: JSON.stringify({ content }),
   });
   const error = await parseErrorOr(res, "Failed to send message");
+  if (error) throw new Error(error);
+}
+
+export async function editMessage(conversationId, messageId, content) {
+  const res = await fetch(`${API_BASE}/${conversationId}/messages/${messageId}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    credentials: "include",
+    body: JSON.stringify({ content }),
+  });
+  const error = await parseErrorOr(res, "Failed to edit message");
+  if (error) throw new Error(error);
+  return res.json();
+}
+
+export async function deleteMessage(conversationId, messageId) {
+  const res = await fetch(`${API_BASE}/${conversationId}/messages/${messageId}`, {
+    method: "DELETE",
+    credentials: "include",
+  });
+  const error = await parseErrorOr(res, "Failed to delete message");
   if (error) throw new Error(error);
 }
 

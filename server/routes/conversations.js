@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { eq, asc, desc, count } from "drizzle-orm";
+import { eq, asc, desc, count, and, gt } from "drizzle-orm";
 import { db } from "../lib/db.js";
 import { conversations, messages } from "../db/schema.js";
 import { requireAuth } from "../middleware/requireAuth.js";
@@ -10,6 +10,14 @@ import { rollSkillCheck, rollGeneric, formatModifier, formatDiceBreakdown } from
 
 const router = Router();
 const MAX_CONVERSATIONS = 50;
+
+// Conversation ids currently generating a DM reply — closes the race where
+// two "Ask the DM" requests arrive close together and both pass the "last
+// message isn't already Claude's" check before either reply lands. Checked
+// and added synchronously, before any `await`, so there's no window for a
+// second request to slip through. In-memory is fine here for the same
+// reason it's fine in broadcaster.js: single server process, two users.
+const pendingReplies = new Set();
 
 const ROLES = [
   "Rockerboy",
@@ -27,6 +35,8 @@ const ROLES = [
 const MAX_AVATAR_BYTES = 3 * 1024 * 1024;
 const ALLOWED_AVATAR_TYPES = ["image/png", "image/jpeg", "image/gif", "image/webp"];
 const AVATAR_DATA_URL_RE = new RegExp(`^data:(${ALLOWED_AVATAR_TYPES.join("|")});base64,(.+)$`);
+
+const MAX_TEXT_FIELD_LENGTH = 500;
 
 router.use(requireAuth);
 
@@ -61,16 +71,49 @@ function resolveSender(conversation, username) {
   return conversation?.isMainStory ? (conversation.characterNames?.[username] ?? username) : username;
 }
 
-async function insertUserMessage(conversationId, sender, content) {
+async function insertUserMessage(conversationId, sender, authorUsername, content) {
   const [saved] = await db
     .insert(messages)
-    .values({ conversationId, sender, role: "user", content })
+    .values({ conversationId, sender, authorUsername, role: "user", content })
     .returning();
 
   await db.update(conversations).set({ lastMessageAt: saved.createdAt }).where(eq(conversations.id, conversationId));
 
-  publish(conversationId, saved);
+  publish(conversationId, { type: "created", message: saved });
   return saved;
+}
+
+// Shared by the edit and delete message routes — the actual enforcement,
+// re-evaluated fresh on every request rather than trusted from client state.
+// Also correctly resolves the race where a GM reply lands in the DB moments
+// before an edit/delete request arrives: the request just gets rejected as
+// locked, same as if the lock had already been visible client-side.
+async function findModifiableMessage(conversationId, messageId, user) {
+  const [row] = await db
+    .select()
+    .from(messages)
+    .where(and(eq(messages.id, messageId), eq(messages.conversationId, conversationId)));
+
+  if (!row) {
+    return { status: 404, error: "Message not found" };
+  }
+  if (row.role !== "user") {
+    return { status: 403, error: "GM messages can't be edited or deleted" };
+  }
+  if (!user.isAdmin && row.authorUsername !== user.username) {
+    return { status: 403, error: "You can only modify your own messages" };
+  }
+
+  const [laterReply] = await db
+    .select({ id: messages.id })
+    .from(messages)
+    .where(and(eq(messages.conversationId, conversationId), eq(messages.role, "assistant"), gt(messages.createdAt, row.createdAt)))
+    .limit(1);
+  if (laterReply) {
+    return { status: 403, error: "This message is locked — the DM has already replied" };
+  }
+
+  return { row };
 }
 
 // Server-side source of truth for what a roll type needs and looks like —
@@ -93,6 +136,8 @@ router.get("/", async (req, res) => {
       characterNames: conversations.characterNames,
       characterDetails: conversations.characterDetails,
       avatarImages: conversations.avatarImages,
+      characterDescriptions: conversations.characterDescriptions,
+      characterGear: conversations.characterGear,
       lastMessageAt: conversations.lastMessageAt,
     })
     .from(conversations)
@@ -117,6 +162,7 @@ router.post("/", async (req, res) => {
   await db.insert(messages).values({
     conversationId: conversation.id,
     sender: req.user.username,
+    authorUsername: req.user.username,
     role: "user",
     content: content.trim(),
   });
@@ -232,7 +278,7 @@ router.post("/:id/messages", async (req, res) => {
     .where(eq(conversations.id, req.params.id));
 
   const sender = resolveSender(conversation, req.user.username);
-  await insertUserMessage(req.params.id, sender, content.trim());
+  await insertUserMessage(req.params.id, sender, req.user.username, content.trim());
 
   res.status(202).json({ status: "sent" });
 });
@@ -267,6 +313,66 @@ router.post("/:id/avatar", async (req, res) => {
   await db.update(conversations).set({ avatarImages }).where(eq(conversations.id, req.params.id));
 
   res.json({ avatarImages });
+});
+
+router.patch("/:id/description", async (req, res) => {
+  const { description } = req.body ?? {};
+
+  const [conversation] = await db
+    .select({ isMainStory: conversations.isMainStory, characterDescriptions: conversations.characterDescriptions })
+    .from(conversations)
+    .where(eq(conversations.id, req.params.id));
+
+  if (!conversation) {
+    return res.status(404).json({ error: "Conversation not found" });
+  }
+  if (!conversation.isMainStory) {
+    return res.status(400).json({ error: "Character descriptions are only supported for Main Story conversations" });
+  }
+  if (typeof description !== "string") {
+    return res.status(400).json({ error: "Description must be text" });
+  }
+
+  const trimmed = description.trim();
+  if (trimmed.length > MAX_TEXT_FIELD_LENGTH) {
+    return res.status(400).json({ error: `Description must be ${MAX_TEXT_FIELD_LENGTH} characters or fewer` });
+  }
+
+  const characterDescriptions = { ...(conversation.characterDescriptions ?? {}), [req.user.username]: trimmed };
+
+  await db.update(conversations).set({ characterDescriptions }).where(eq(conversations.id, req.params.id));
+
+  res.json({ characterDescriptions });
+});
+
+router.patch("/:id/gear", async (req, res) => {
+  const { gear } = req.body ?? {};
+
+  const [conversation] = await db
+    .select({ isMainStory: conversations.isMainStory, characterGear: conversations.characterGear })
+    .from(conversations)
+    .where(eq(conversations.id, req.params.id));
+
+  if (!conversation) {
+    return res.status(404).json({ error: "Conversation not found" });
+  }
+  if (!conversation.isMainStory) {
+    return res.status(400).json({ error: "Weapons & Gear is only supported for Main Story conversations" });
+  }
+  if (typeof gear !== "string") {
+    return res.status(400).json({ error: "Weapons & Gear must be text" });
+  }
+
+  const trimmed = gear.trim();
+  if (trimmed.length > MAX_TEXT_FIELD_LENGTH) {
+    return res.status(400).json({ error: `Weapons & Gear must be ${MAX_TEXT_FIELD_LENGTH} characters or fewer` });
+  }
+
+  const characterGear = { ...(conversation.characterGear ?? {}), [req.user.username]: trimmed };
+
+  await db.update(conversations).set({ characterGear }).where(eq(conversations.id, req.params.id));
+
+  res.json({ characterGear });
 });
 
 router.post("/:id/roll", async (req, res) => {
@@ -304,9 +410,61 @@ router.post("/:id/roll", async (req, res) => {
     .where(eq(conversations.id, req.params.id));
 
   const sender = resolveSender(conversation, req.user.username);
-  await insertUserMessage(req.params.id, sender, content);
+  await insertUserMessage(req.params.id, sender, req.user.username, content);
 
   res.status(202).json({ status: "sent" });
+});
+
+router.patch("/:id/messages/:messageId", async (req, res) => {
+  const { content } = req.body ?? {};
+  if (!content || typeof content !== "string" || !content.trim()) {
+    return res.status(400).json({ error: "Message content is required" });
+  }
+
+  const result = await findModifiableMessage(req.params.id, req.params.messageId, req.user);
+  if (result.error) {
+    return res.status(result.status).json({ error: result.error });
+  }
+
+  const [updated] = await db
+    .update(messages)
+    .set({ content: content.trim(), edited: true })
+    .where(eq(messages.id, req.params.messageId))
+    .returning();
+
+  publish(req.params.id, { type: "updated", message: updated });
+
+  res.json(updated);
+});
+
+router.delete("/:id/messages/:messageId", async (req, res) => {
+  const result = await findModifiableMessage(req.params.id, req.params.messageId, req.user);
+  if (result.error) {
+    return res.status(result.status).json({ error: result.error });
+  }
+
+  await db.delete(messages).where(eq(messages.id, req.params.messageId));
+
+  const [latest] = await db
+    .select({ createdAt: messages.createdAt })
+    .from(messages)
+    .where(eq(messages.conversationId, req.params.id))
+    .orderBy(desc(messages.createdAt))
+    .limit(1);
+
+  const [conversation] = await db
+    .select({ createdAt: conversations.createdAt })
+    .from(conversations)
+    .where(eq(conversations.id, req.params.id));
+
+  await db
+    .update(conversations)
+    .set({ lastMessageAt: latest?.createdAt ?? conversation.createdAt })
+    .where(eq(conversations.id, req.params.id));
+
+  publish(req.params.id, { type: "deleted", message: { id: req.params.messageId } });
+
+  res.status(204).end();
 });
 
 router.post("/:id/respond", async (req, res) => {
@@ -322,12 +480,22 @@ router.post("/:id/respond", async (req, res) => {
   if (lastMessage?.role === "assistant") {
     return res.status(409).json({ error: "The DM already replied — send a message first." });
   }
+  if (pendingReplies.has(conversationId)) {
+    return res.status(409).json({ error: "The DM is already replying — hang tight." });
+  }
+  pendingReplies.add(conversationId);
 
   res.status(202).json({ status: "generating" });
+  publish(conversationId, { type: "generating" });
 
   try {
     const [conversation] = await db
-      .select({ characterNames: conversations.characterNames, characterDetails: conversations.characterDetails })
+      .select({
+        characterNames: conversations.characterNames,
+        characterDetails: conversations.characterDetails,
+        characterDescriptions: conversations.characterDescriptions,
+        characterGear: conversations.characterGear,
+      })
       .from(conversations)
       .where(eq(conversations.id, conversationId));
 
@@ -337,7 +505,13 @@ router.post("/:id/respond", async (req, res) => {
       .where(eq(messages.conversationId, conversationId))
       .orderBy(asc(messages.createdAt));
 
-    const replyText = await generateReply(history, conversation?.characterNames ?? null, conversation?.characterDetails ?? null);
+    const replyText = await generateReply(
+      history,
+      conversation?.characterNames ?? null,
+      conversation?.characterDetails ?? null,
+      conversation?.characterDescriptions ?? null,
+      conversation?.characterGear ?? null,
+    );
 
     const [saved] = await db
       .insert(messages)
@@ -354,9 +528,12 @@ router.post("/:id/respond", async (req, res) => {
       .set({ lastMessageAt: saved.createdAt })
       .where(eq(conversations.id, conversationId));
 
-    publish(conversationId, saved);
+    publish(conversationId, { type: "created", message: saved });
   } catch (err) {
     console.error("Failed to generate DM reply:", err);
+    publish(conversationId, { type: "failed" });
+  } finally {
+    pendingReplies.delete(conversationId);
   }
 });
 
