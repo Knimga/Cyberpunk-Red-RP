@@ -25,14 +25,17 @@ export async function createConversation(content) {
   return res.json();
 }
 
-export async function createMainStory(characterNames, characterDetails) {
+// The URL still says "main-story" — that's the backend's route name, not
+// user-facing terminology, and the two are intentionally allowed to diverge
+// here. See product.md's Look & Feel note on the "Story" naming decision.
+export async function createStory(characterNames, characterDetails) {
   const res = await fetch(`${API_BASE}/main-story`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     credentials: "include",
     body: JSON.stringify({ characterNames, characterDetails }),
   });
-  const error = await parseErrorOr(res, "Failed to create Main Story");
+  const error = await parseErrorOr(res, "Failed to create story");
   if (error) throw new Error(error);
   return res.json();
 }
@@ -153,6 +156,28 @@ export async function requestReply(conversationId) {
   });
   const error = await parseErrorOr(res, "Failed to request DM reply");
   if (error) throw new Error(error);
+}
+
+export async function generateChapterSummary(conversationId) {
+  const res = await fetch(`${API_BASE}/${conversationId}/summarize`, {
+    method: "POST",
+    credentials: "include",
+  });
+  const error = await parseErrorOr(res, "Failed to summarize chapter");
+  if (error) throw new Error(error);
+  return res.json();
+}
+
+export async function createNewChapter(conversationId, summary) {
+  const res = await fetch(`${API_BASE}/${conversationId}/new-chapter`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    credentials: "include",
+    body: JSON.stringify({ summary }),
+  });
+  const error = await parseErrorOr(res, "Failed to create new chapter");
+  if (error) throw new Error(error);
+  return res.json();
 }
 
 export function subscribeToEvents(conversationId, onMessage) {

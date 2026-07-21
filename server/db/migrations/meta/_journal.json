@@ -57,6 +57,13 @@
       "when": 1784483436356,
       "tag": "0007_motionless_pretty_boy",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1784610728773,
+      "tag": "0008_youthful_hellcat",
+      "breakpoints": true
     }
   ]
 }

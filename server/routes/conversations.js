@@ -1,22 +1,23 @@
 import { Router } from "express";
-import { eq, asc, desc, count, and, gt } from "drizzle-orm";
+import { eq, asc, desc, count, and, gt, ne } from "drizzle-orm";
 import { db } from "../lib/db.js";
-import { conversations, messages } from "../db/schema.js";
+import { conversations, messages, stories } from "../db/schema.js";
 import { requireAuth } from "../middleware/requireAuth.js";
 import { users } from "../config/users.js";
 import { subscribe, publish } from "../lib/broadcaster.js";
-import { generateReply } from "../lib/claude.js";
+import { generateReply, generateChapterSummary } from "../lib/claude.js";
 import { rollSkillCheck, rollGeneric, formatModifier, formatDiceBreakdown } from "../../mcp/dice.js";
 
 const router = Router();
 const MAX_CONVERSATIONS = 50;
 
-// Conversation ids currently generating a DM reply — closes the race where
-// two "Ask the DM" requests arrive close together and both pass the "last
-// message isn't already Claude's" check before either reply lands. Checked
-// and added synchronously, before any `await`, so there's no window for a
-// second request to slip through. In-memory is fine here for the same
-// reason it's fine in broadcaster.js: single server process, two users.
+// Conversation ids currently generating a DM reply, or currently being
+// wound down into a new chapter — closes the race where two requests
+// arrive close together and both pass their "is this still valid?" check
+// before either finishes. Checked and added synchronously, before any
+// `await`, so there's no window for a second request to slip through.
+// In-memory is fine here for the same reason it's fine in broadcaster.js:
+// single server process, two users.
 const pendingReplies = new Set();
 
 const ROLES = [
@@ -64,6 +65,48 @@ async function assertUnderConversationCap(res) {
   return true;
 }
 
+// A chapter is only mutable while it's the latest in its story — once a
+// newer chapter exists, everything about the old one (messages, rolls, DM
+// replies, avatar/description/gear edits) is permanently read-only, for
+// everyone, including the admin. Shared by assertActiveChapter (route-level,
+// writes the 403 itself) and findModifiableMessage (returns a status/error
+// pair like its other checks) so the same rule backs both. Always false for
+// a conversation with no storyId (regular conversations, and Main Stories
+// predating this feature until backfilled).
+//
+// Explicitly excludes conversationId itself rather than relying on the
+// `gt(createdAt)` comparison alone: Postgres stores timestamps at
+// microsecond precision, but Drizzle round-trips `createdAt` through a JS
+// `Date` (millisecond precision) once it's been fetched and passed back in
+// here, truncating it — so comparing a row's real stored value against a
+// truncated copy of its own timestamp can spuriously read as "later than
+// itself". Excluding the row by id sidesteps that entirely.
+async function hasLaterChapter(conversationId, storyId, createdAt) {
+  if (!storyId) return false;
+  const [laterChapter] = await db
+    .select({ id: conversations.id })
+    .from(conversations)
+    .where(
+      and(
+        eq(conversations.storyId, storyId),
+        gt(conversations.createdAt, createdAt),
+        ne(conversations.id, conversationId),
+      ),
+    )
+    .limit(1);
+  return !!laterChapter;
+}
+
+// Takes the already-fetched conversation row rather than re-querying, since
+// every call site already has it.
+async function assertActiveChapter(conversationId, conversation, res) {
+  if (await hasLaterChapter(conversationId, conversation?.storyId, conversation?.createdAt)) {
+    res.status(403).json({ error: "This chapter is locked — start a new chapter to continue." });
+    return false;
+  }
+  return true;
+}
+
 // A conversation-scoped message is always attributed to the poster's
 // character name in a Main Story conversation, or their username otherwise
 // — shared by the plain send route and the dice-roll route below.
@@ -104,6 +147,14 @@ async function findModifiableMessage(conversationId, messageId, user) {
     return { status: 403, error: "You can only modify your own messages" };
   }
 
+  const [conversation] = await db
+    .select({ storyId: conversations.storyId, createdAt: conversations.createdAt })
+    .from(conversations)
+    .where(eq(conversations.id, conversationId));
+  if (await hasLaterChapter(conversationId, conversation?.storyId, conversation?.createdAt)) {
+    return { status: 403, error: "This chapter is locked — start a new chapter to continue." };
+  }
+
   const [laterReply] = await db
     .select({ id: messages.id })
     .from(messages)
@@ -133,14 +184,18 @@ router.get("/", async (req, res) => {
       id: conversations.id,
       name: conversations.name,
       isMainStory: conversations.isMainStory,
+      storyId: conversations.storyId,
+      storyName: stories.name,
       characterNames: conversations.characterNames,
       characterDetails: conversations.characterDetails,
       avatarImages: conversations.avatarImages,
       characterDescriptions: conversations.characterDescriptions,
       characterGear: conversations.characterGear,
+      createdAt: conversations.createdAt,
       lastMessageAt: conversations.lastMessageAt,
     })
     .from(conversations)
+    .leftJoin(stories, eq(conversations.storyId, stories.id))
     .orderBy(desc(conversations.lastMessageAt));
   res.json(rows);
 });
@@ -193,23 +248,26 @@ router.post("/main-story", async (req, res) => {
   const capitalized = Object.fromEntries(
     users.map((u) => [u.username, capitalize(String(characterNames[u.username]))]),
   );
-  const name = users.map((u) => capitalized[u.username]).join(" & ");
+  const storyName = users.map((u) => capitalized[u.username]).join(" & ");
   const details = Object.fromEntries(
     users.map((u) => [u.username, { role: characterDetails[u.username].role, level: Number(characterDetails[u.username].level) }]),
   );
 
+  const [story] = await db.insert(stories).values({ name: storyName }).returning();
+
   const [conversation] = await db
     .insert(conversations)
     .values({
-      name,
+      name: "Chapter 1",
       isMainStory: true,
+      storyId: story.id,
       characterNames: capitalized,
       characterDetails: details,
       lastMessageAt: new Date(),
     })
     .returning();
 
-  res.status(201).json({ id: conversation.id, name: conversation.name, isMainStory: true });
+  res.status(201).json({ id: conversation.id, name: conversation.name, isMainStory: true, storyId: story.id, storyName: story.name });
 });
 
 router.patch("/:id", async (req, res) => {
@@ -235,9 +293,36 @@ router.delete("/:id", async (req, res) => {
     return res.status(403).json({ error: "Only the admin can delete conversations" });
   }
 
+  const [conversation] = await db
+    .select({ storyId: conversations.storyId, createdAt: conversations.createdAt })
+    .from(conversations)
+    .where(eq(conversations.id, req.params.id));
+
+  if (!conversation) {
+    return res.status(404).json({ error: "Conversation not found" });
+  }
+  // The active (latest) chapter of a story can still be deleted — undoing an
+  // accidental "+ New Chapter" reactivates the one before it. Earlier
+  // chapters are permanently protected, same rule as every other edit.
+  if (await hasLaterChapter(req.params.id, conversation.storyId, conversation.createdAt)) {
+    return res.status(403).json({ error: "Earlier chapters can't be deleted." });
+  }
+
   await db.transaction(async (tx) => {
     await tx.delete(messages).where(eq(messages.conversationId, req.params.id));
     await tx.delete(conversations).where(eq(conversations.id, req.params.id));
+
+    // No orphaned story left behind with zero chapters under it — this was
+    // the only (or last remaining) chapter, so the story itself goes too.
+    if (conversation.storyId) {
+      const [{ value: remaining }] = await tx
+        .select({ value: count() })
+        .from(conversations)
+        .where(eq(conversations.storyId, conversation.storyId));
+      if (remaining === 0) {
+        await tx.delete(stories).where(eq(stories.id, conversation.storyId));
+      }
+    }
   });
 
   res.status(204).end();
@@ -273,9 +358,16 @@ router.post("/:id/messages", async (req, res) => {
   }
 
   const [conversation] = await db
-    .select({ isMainStory: conversations.isMainStory, characterNames: conversations.characterNames })
+    .select({
+      isMainStory: conversations.isMainStory,
+      characterNames: conversations.characterNames,
+      storyId: conversations.storyId,
+      createdAt: conversations.createdAt,
+    })
     .from(conversations)
     .where(eq(conversations.id, req.params.id));
+
+  if (!(await assertActiveChapter(req.params.id, conversation, res))) return;
 
   const sender = resolveSender(conversation, req.user.username);
   await insertUserMessage(req.params.id, sender, req.user.username, content.trim());
@@ -287,7 +379,12 @@ router.post("/:id/avatar", async (req, res) => {
   const { image } = req.body ?? {};
 
   const [conversation] = await db
-    .select({ isMainStory: conversations.isMainStory, avatarImages: conversations.avatarImages })
+    .select({
+      isMainStory: conversations.isMainStory,
+      avatarImages: conversations.avatarImages,
+      storyId: conversations.storyId,
+      createdAt: conversations.createdAt,
+    })
     .from(conversations)
     .where(eq(conversations.id, req.params.id));
 
@@ -297,6 +394,7 @@ router.post("/:id/avatar", async (req, res) => {
   if (!conversation.isMainStory) {
     return res.status(400).json({ error: "Avatars are only supported for Main Story conversations" });
   }
+  if (!(await assertActiveChapter(req.params.id, conversation, res))) return;
 
   const match = typeof image === "string" ? image.match(AVATAR_DATA_URL_RE) : null;
   if (!match) {
@@ -319,7 +417,12 @@ router.patch("/:id/description", async (req, res) => {
   const { description } = req.body ?? {};
 
   const [conversation] = await db
-    .select({ isMainStory: conversations.isMainStory, characterDescriptions: conversations.characterDescriptions })
+    .select({
+      isMainStory: conversations.isMainStory,
+      characterDescriptions: conversations.characterDescriptions,
+      storyId: conversations.storyId,
+      createdAt: conversations.createdAt,
+    })
     .from(conversations)
     .where(eq(conversations.id, req.params.id));
 
@@ -329,6 +432,7 @@ router.patch("/:id/description", async (req, res) => {
   if (!conversation.isMainStory) {
     return res.status(400).json({ error: "Character descriptions are only supported for Main Story conversations" });
   }
+  if (!(await assertActiveChapter(req.params.id, conversation, res))) return;
   if (typeof description !== "string") {
     return res.status(400).json({ error: "Description must be text" });
   }
@@ -349,7 +453,12 @@ router.patch("/:id/gear", async (req, res) => {
   const { gear } = req.body ?? {};
 
   const [conversation] = await db
-    .select({ isMainStory: conversations.isMainStory, characterGear: conversations.characterGear })
+    .select({
+      isMainStory: conversations.isMainStory,
+      characterGear: conversations.characterGear,
+      storyId: conversations.storyId,
+      createdAt: conversations.createdAt,
+    })
     .from(conversations)
     .where(eq(conversations.id, req.params.id));
 
@@ -359,6 +468,7 @@ router.patch("/:id/gear", async (req, res) => {
   if (!conversation.isMainStory) {
     return res.status(400).json({ error: "Weapons & Gear is only supported for Main Story conversations" });
   }
+  if (!(await assertActiveChapter(req.params.id, conversation, res))) return;
   if (typeof gear !== "string") {
     return res.status(400).json({ error: "Weapons & Gear must be text" });
   }
@@ -373,6 +483,148 @@ router.patch("/:id/gear", async (req, res) => {
   await db.update(conversations).set({ characterGear }).where(eq(conversations.id, req.params.id));
 
   res.json({ characterGear });
+});
+
+router.post("/:id/summarize", async (req, res) => {
+  if (!req.user.isAdmin) {
+    return res.status(403).json({ error: "Only the admin can start a new chapter" });
+  }
+
+  const [conversation] = await db
+    .select({
+      isMainStory: conversations.isMainStory,
+      characterNames: conversations.characterNames,
+      storyId: conversations.storyId,
+      createdAt: conversations.createdAt,
+    })
+    .from(conversations)
+    .where(eq(conversations.id, req.params.id));
+
+  if (!conversation) {
+    return res.status(404).json({ error: "Conversation not found" });
+  }
+  if (!conversation.isMainStory || !conversation.storyId) {
+    return res.status(400).json({ error: "Chapters are only supported for Main Story conversations" });
+  }
+  if (!(await assertActiveChapter(req.params.id, conversation, res))) return;
+
+  const history = await db
+    .select()
+    .from(messages)
+    .where(eq(messages.conversationId, req.params.id))
+    .orderBy(asc(messages.createdAt));
+
+  try {
+    const summary = await generateChapterSummary(history, conversation.characterNames);
+    res.json({ summary });
+  } catch (err) {
+    console.error("Failed to generate chapter summary:", err);
+    res.status(502).json({ error: "Failed to generate a chapter summary — try again." });
+  }
+});
+
+router.post("/:id/new-chapter", async (req, res) => {
+  if (!req.user.isAdmin) {
+    return res.status(403).json({ error: "Only the admin can start a new chapter" });
+  }
+
+  const { summary } = req.body ?? {};
+  if (!summary || typeof summary !== "string" || !summary.trim()) {
+    return res.status(400).json({ error: "A summary is required" });
+  }
+
+  const conversationId = req.params.id;
+  const [conversation] = await db.select().from(conversations).where(eq(conversations.id, conversationId));
+
+  if (!conversation) {
+    return res.status(404).json({ error: "Conversation not found" });
+  }
+  if (!conversation.isMainStory || !conversation.storyId) {
+    return res.status(400).json({ error: "Chapters are only supported for Main Story conversations" });
+  }
+  if (!(await assertActiveChapter(conversationId, conversation, res))) return;
+  if (pendingReplies.has(conversationId)) {
+    return res.status(409).json({ error: "This chapter already has something in flight — hang tight." });
+  }
+  pendingReplies.add(conversationId);
+
+  try {
+    if (!(await assertUnderConversationCap(res))) return;
+
+    const [{ value: chapterCount }] = await db
+      .select({ value: count() })
+      .from(conversations)
+      .where(eq(conversations.storyId, conversation.storyId));
+
+    const [newChapter] = await db
+      .insert(conversations)
+      .values({
+        name: `Chapter ${chapterCount + 1}`,
+        isMainStory: true,
+        storyId: conversation.storyId,
+        characterNames: conversation.characterNames,
+        characterDetails: conversation.characterDetails,
+        avatarImages: conversation.avatarImages,
+        characterDescriptions: conversation.characterDescriptions,
+        characterGear: conversation.characterGear,
+        lastMessageAt: new Date(),
+      })
+      .returning();
+
+    const [recap] = await db
+      .insert(messages)
+      .values({
+        conversationId: newChapter.id,
+        sender: "Story So Far",
+        role: "assistant",
+        content: summary.trim(),
+      })
+      .returning();
+
+    await db.update(conversations).set({ lastMessageAt: recap.createdAt }).where(eq(conversations.id, newChapter.id));
+    publish(newChapter.id, { type: "created", message: recap });
+
+    try {
+      // generateReply expects history ending in a user turn (the Anthropic
+      // API rejects a `messages` array ending in `assistant` as unsupported
+      // "assistant prefill") — [recap] alone doesn't have one, so a
+      // synthetic, never-persisted kickoff message stands in for it.
+      const kickoff = {
+        role: "user",
+        sender: "System",
+        content: "Begin the new chapter now — open with a scene that picks up from where the summary above leaves off.",
+      };
+      const introText = await generateReply(
+        [recap, kickoff],
+        conversation.characterNames,
+        conversation.characterDetails,
+        conversation.characterDescriptions,
+        conversation.characterGear,
+      );
+
+      const [intro] = await db
+        .insert(messages)
+        .values({
+          conversationId: newChapter.id,
+          sender: "DM",
+          role: "assistant",
+          content: introText,
+        })
+        .returning();
+
+      await db.update(conversations).set({ lastMessageAt: intro.createdAt }).where(eq(conversations.id, newChapter.id));
+      publish(newChapter.id, { type: "created", message: intro });
+    } catch (err) {
+      // The chapter transition itself already succeeded (recap message is
+      // real, approved content) — a failed scene-intro isn't worth undoing
+      // that over, just logged so it's visible.
+      console.error("Failed to generate scene-opening intro for new chapter:", err);
+    }
+
+    res.status(201).json({ id: newChapter.id, name: newChapter.name });
+  } finally {
+    pendingReplies.delete(conversationId);
+  }
 });
 
 router.post("/:id/roll", async (req, res) => {
@@ -405,9 +657,16 @@ router.post("/:id/roll", async (req, res) => {
   const content = `${rollDef.label}${freeTextPart} - ROLLED ${total}!${critSuffix} (${breakdown}${formatModifier(modifier)})`;
 
   const [conversation] = await db
-    .select({ isMainStory: conversations.isMainStory, characterNames: conversations.characterNames })
+    .select({
+      isMainStory: conversations.isMainStory,
+      characterNames: conversations.characterNames,
+      storyId: conversations.storyId,
+      createdAt: conversations.createdAt,
+    })
     .from(conversations)
     .where(eq(conversations.id, req.params.id));
+
+  if (!(await assertActiveChapter(req.params.id, conversation, res))) return;
 
   const sender = resolveSender(conversation, req.user.username);
   await insertUserMessage(req.params.id, sender, req.user.username, content);
@@ -470,6 +729,20 @@ router.delete("/:id/messages/:messageId", async (req, res) => {
 router.post("/:id/respond", async (req, res) => {
   const conversationId = req.params.id;
 
+  const [conversation] = await db
+    .select({
+      characterNames: conversations.characterNames,
+      characterDetails: conversations.characterDetails,
+      characterDescriptions: conversations.characterDescriptions,
+      characterGear: conversations.characterGear,
+      storyId: conversations.storyId,
+      createdAt: conversations.createdAt,
+    })
+    .from(conversations)
+    .where(eq(conversations.id, conversationId));
+
+  if (!(await assertActiveChapter(conversationId, conversation, res))) return;
+
   const [lastMessage] = await db
     .select()
     .from(messages)
@@ -489,16 +762,6 @@ router.post("/:id/respond", async (req, res) => {
   publish(conversationId, { type: "generating" });
 
   try {
-    const [conversation] = await db
-      .select({
-        characterNames: conversations.characterNames,
-        characterDetails: conversations.characterDetails,
-        characterDescriptions: conversations.characterDescriptions,
-        characterGear: conversations.characterGear,
-      })
-      .from(conversations)
-      .where(eq(conversations.id, conversationId));
-
     const history = await db
       .select()
       .from(messages)

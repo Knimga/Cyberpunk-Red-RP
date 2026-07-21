@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 const MAX_LENGTH = 500;
 
@@ -7,6 +7,15 @@ export default function CharacterTextField({ conversationId, label, placeholder,
   const [draft, setDraft] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState(null);
+
+  // A stale error (e.g. from a locked-chapter rejection) or an expanded
+  // draft from a previous chapter/conversation shouldn't linger after
+  // switching — this component stays mounted across the switch, only its
+  // props change.
+  useEffect(() => {
+    setExpanded(false);
+    setError(null);
+  }, [conversationId]);
 
   function expand() {
     setDraft(value ?? "");

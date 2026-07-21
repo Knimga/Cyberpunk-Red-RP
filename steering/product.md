@@ -11,14 +11,14 @@ A shared web app for two players to collaboratively roleplay with Claude as the 
 ## Core Experience
 - Users join the same conversation and interact with Claude together in real time.
 - Claude acts as the DM: narrating the world, controlling NPCs, and driving the story.
-- Users can hold multiple conversations, sidebar-listed and sorted by recent activity — see [conversation-management.md](../specs/conversations/conversation-management.md). A "Main Story" conversation type locks in each player's character name up front and labels messages by character rather than username — see [main-story.md](../specs/conversations/main-story.md).
+- Users can hold multiple conversations, sidebar-listed and sorted by recent activity — see [conversation-management.md](../specs/conversations/conversation-management.md). A "Story" conversation type locks in each player's character name up front and labels messages by character rather than username — see [main-story.md](../specs/conversations/main-story.md). (The UI term is "Story"; the code, API, and database still say "Main Story"/`isMainStory` — an intentional, frontend-only rename, not fixed everywhere on purpose. See that spec's Decisions.)
 - An MCP server provides Claude with access to local `.txt` lore/rules files within the repo.
 - Model instructions define Claude's narration style, tone, and basic game rules.
 
 ## MVP Scope
 - Two-user shared chat with Claude as DM
 - Access code authentication
-- Multiple conversations, sidebar-listed, including "Main Story" conversations with locked-in character names
+- Multiple conversations, sidebar-listed, including "Story" conversations with locked-in character names
 - MCP-powered lore file access
 - Model instruction configuration
 

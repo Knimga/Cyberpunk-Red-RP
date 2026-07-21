@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { submitRoll } from "./api/conversations";
 
 const ROLL_TYPES = [
@@ -16,6 +16,14 @@ export default function DiceRoller({ conversationId }) {
   const [form, setForm] = useState(EMPTY_FORM);
   const [error, setError] = useState(null);
   const [rolling, setRolling] = useState(false);
+
+  // A stale error (e.g. from a locked-chapter rejection) or a half-filled
+  // roll shouldn't linger after switching chapters/conversations — this
+  // component stays mounted across the switch, only its props change.
+  useEffect(() => {
+    setForm(EMPTY_FORM);
+    setError(null);
+  }, [conversationId]);
 
   const selectedType = ROLL_TYPES.find((t) => t.value === form.rollType);
 

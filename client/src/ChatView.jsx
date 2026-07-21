@@ -31,6 +31,7 @@ export default function ChatView({
   isAdmin,
   conversationId,
   myCharacterName,
+  isActiveChapter = true,
   onConversationCreated,
   onActivity,
 }) {
@@ -173,7 +174,7 @@ export default function ChatView({
   }
 
   function canModify(m, index) {
-    return m.role === "user" && (isAdmin || m.authorUsername === username) && !isLocked(index);
+    return isActiveChapter && m.role === "user" && (isAdmin || m.authorUsername === username) && !isLocked(index);
   }
 
   function startEdit(m) {
@@ -216,7 +217,7 @@ export default function ChatView({
       <div className="chat-inner">
         <ul id="messages">
           {messages.map((m, i) => (
-            <li key={m.id} className={m.role}>
+            <li key={m.id} className={m.sender === "Story So Far" ? `${m.role} recap` : m.role}>
               <span className="sender">{m.sender}</span>
               {editingId === m.id ? (
                 <textarea
@@ -229,7 +230,7 @@ export default function ChatView({
                 />
               ) : (
                 <div className="bubble">
-                  {m.role === "assistant" && liveMessageIds.has(m.id) ? (
+                  {m.role === "assistant" && m.sender !== "Story So Far" && liveMessageIds.has(m.id) ? (
                     <AnimatedGMReply text={m.content} />
                   ) : (
                     formatContent(m.content)
@@ -259,24 +260,30 @@ export default function ChatView({
 
         {notice && <p role="alert">{notice}</p>}
 
-        <form onSubmit={handleSend}>
-          <textarea
-            ref={textareaRef}
-            value={draft}
-            onChange={(e) => setDraft(e.target.value)}
-            onKeyDown={handleKeyDown}
-            placeholder={conversationId ? `Message as ${myCharacterName ?? username}` : "+ New Convo"}
-            rows={1}
-          />
-          <button type="submit" disabled={!draft.trim()}>
-            Send
-          </button>
-        </form>
+        {isActiveChapter ? (
+          <>
+            <form onSubmit={handleSend}>
+              <textarea
+                ref={textareaRef}
+                value={draft}
+                onChange={(e) => setDraft(e.target.value)}
+                onKeyDown={handleKeyDown}
+                placeholder={conversationId ? `Message as ${myCharacterName ?? username}` : "+ New Convo"}
+                rows={1}
+              />
+              <button type="submit" disabled={!draft.trim()}>
+                Send
+              </button>
+            </form>
 
-        {conversationId && (
-          <button type="button" onClick={handleAskDm} disabled={!dmCanRespond || awaitingReply}>
-            {awaitingReply ? "Asking the DM..." : "Ask the DM"}
-          </button>
+            {conversationId && (
+              <button type="button" onClick={handleAskDm} disabled={!dmCanRespond || awaitingReply}>
+                {awaitingReply ? "Asking the DM..." : "Ask the DM"}
+              </button>
+            )}
+          </>
+        ) : (
+          <p id="chapter-locked-notice">This chapter is locked — view only.</p>
         )}
       </div>
     </section>

@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { uploadAvatar } from "./api/conversations";
 
 const MAX_AVATAR_BYTES = 3 * 1024 * 1024;
@@ -26,6 +26,13 @@ export default function AvatarUpload({ conversationId, avatarUrl, onUploaded }) 
   const fileInputRef = useRef(null);
   const [error, setError] = useState(null);
   const [uploading, setUploading] = useState(false);
+
+  // A stale error (e.g. from a locked-chapter rejection) shouldn't linger
+  // once the user has moved on to a different chapter/conversation — this
+  // component stays mounted across the switch, only its props change.
+  useEffect(() => {
+    setError(null);
+  }, [conversationId]);
 
   function openPicker() {
     if (uploading) return;

@@ -58,7 +58,7 @@
 }
 
 #new-convo,
-#new-main-story {
+#new-story {
   display: block;
   width: 100%;
   font-size: 14px;
@@ -74,11 +74,11 @@
 }
 
 #new-convo:hover,
-#new-main-story:hover {
+#new-story:hover {
   background: rgba(128, 128, 128, 0.15);
 }
 
-.main-story-icon {
+.story-icon {
   margin-right: 6px;
   filter: sepia(1) saturate(2) hue-rotate(-10deg) brightness(1.1);
 }
@@ -103,7 +103,8 @@
   background: var(--accent-bg, rgba(255, 255, 255, 0.08));
 }
 
-#sidebar .conversation-name {
+#sidebar .conversation-name,
+#sidebar .story-name {
   flex: 1;
   min-width: 0;
   text-align: left;
@@ -127,6 +128,32 @@
   border: 1px solid var(--border, #444);
   background: var(--bg);
   color: inherit;
+}
+
+#sidebar li.story-section {
+  display: block;
+  padding: 0;
+}
+
+#sidebar li.story-section:hover {
+  background: none;
+}
+
+.story-header {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  border-radius: 6px;
+  padding: 2px 4px;
+  transition: background-color 0.15s ease;
+}
+
+.story-header:hover {
+  background: var(--accent-bg, rgba(255, 255, 255, 0.08));
+}
+
+#sidebar .chapter-list {
+  padding-left: 18px;
 }
 
 .conversation-menu {
@@ -271,6 +298,28 @@
   color: #b5b5b5;
 }
 
+/* The auto-generated recap opening a new chapter — a DM-authored reference
+   document, not in-fiction narration, so it reads visually distinct from
+   the scene-intro message that immediately follows it. */
+#messages li.recap .sender {
+  font-style: italic;
+}
+
+#messages li.recap .bubble {
+  border-left: 3px solid var(--border, #444);
+  padding-left: 12px;
+  font-style: italic;
+}
+
+#chapter-locked-notice {
+  text-align: center;
+  font-size: 13px;
+  font-style: italic;
+  opacity: 0.6;
+  padding: 8px 0;
+  margin: 0;
+}
+
 .edited-label {
   font-size: 11px;
   opacity: 0.5;
@@ -402,6 +451,26 @@
   max-width: 90vw;
   box-shadow: var(--shadow);
   text-align: left;
+}
+
+.modal-panel.wide {
+  width: 600px;
+}
+
+.chapter-summary-textarea {
+  display: block;
+  width: 100%;
+  min-height: 320px;
+  font: inherit;
+  line-height: 1.4;
+  padding: 10px 12px;
+  border-radius: 6px;
+  border: 1px solid var(--border, #444);
+  background: var(--bg);
+  color: inherit;
+  resize: vertical;
+  box-sizing: border-box;
+  margin-bottom: 12px;
 }
 
 .modal-panel h2 {

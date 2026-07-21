@@ -1,10 +1,22 @@
 import { pgTable, uuid, text, boolean, timestamp, jsonb } from "drizzle-orm/pg-core";
 
+// A story is a persistent, independently-named container for an ordered,
+// append-only sequence of chapters (conversations with a matching storyId).
+// No chapter-position column — "Chapter N" is always derivable from
+// ORDER BY createdAt among conversations sharing a storyId, since chapters
+// can never be deleted, reordered, or branched.
+export const stories = pgTable("stories", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  name: text("name").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
 export const conversations = pgTable("conversations", {
   id: uuid("id").primaryKey().defaultRandom(),
   name: text("name").notNull(),
   isMain: boolean("is_main").notNull().default(false),
   isMainStory: boolean("is_main_story").notNull().default(false),
+  storyId: uuid("story_id").references(() => stories.id), // set on every chapter; null otherwise
   characterNames: jsonb("character_names"), // { "<username>": "<character name>" }
   characterDetails: jsonb("character_details"), // { "<username>": { "role": "<Role>", "level": <1-20> } }
   avatarImages: jsonb("avatar_images"), // { "<username>": "<data URL>" }, mutable, unlike the fields above

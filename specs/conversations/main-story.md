@@ -1,10 +1,10 @@
 # Spec: Main Story
 
 ## Status
-Implemented
+Implemented (UI-facing term later renamed to "Story" — frontend only, see Decisions)
 
 ## Summary
-A "Main Story" is a conversation variant that locks in each player's character name up front (distinct from their login username), labels all messages in that conversation by character name instead of username, and is visually marked in the sidebar with a book icon. This is effectively how the originally-deferred "main RP conversation" concept ([conversation-management.md](conversation-management.md) Decisions) comes back — not as a single pinned conversation, but as a conversation *type* you can create any number of, each tied to its own pair of character identities.
+A "Main Story" (UI now calls this a **Story**; see Decisions) is a conversation variant that locks in each player's character name up front (distinct from their login username), labels all messages in that conversation by character name instead of username, and is visually marked in the sidebar with a book icon. This is effectively how the originally-deferred "main RP conversation" concept ([conversation-management.md](conversation-management.md) Decisions) comes back — not as a single pinned conversation, but as a conversation *type* you can create any number of, each tied to its own pair of character identities. It later grew into [story-chapters.md](story-chapters.md): a Story can span multiple locked, ordered chapters.
 
 ## Requirements
 - [x] A "+ New Main Story" control sits in the sidebar, above the existing "+ New Convo" control
@@ -27,6 +27,7 @@ A "Main Story" is a conversation variant that locks in each player's character n
 - **No cap on how many Main Stories can exist** — "+ New Main Story" can be clicked repeatedly, same as "+ New Convo"; nothing in the request restricts this to one at a time.
 - **Icon**: a book emoji (📖) in front of the name — already reads as warm/yellow, no custom icon asset needed.
 - **Who enters the names**: the creating user fills in both character names in the same modal (assumes the two players are coordinating live) — a single form, single submit, conversation created immediately. No separate per-player confirmation step.
+- **UI-facing term renamed "Main Story" → "Story", frontend only.** All player-visible text changed: the sidebar button ("+ New Story"), the creation modal (`NewStoryModal.jsx`, renamed from `NewMainStoryModal.jsx`), its frontend function (`createStory`), CSS class (`.story-icon`). The backend, database, and API were deliberately left alone — the `is_main_story` column, `isMainStory` field on every conversation row/API response, the `POST /api/conversations/main-story` route, and this spec's own filename all still say "Main Story". Renaming those too would mean a column migration and a route change for zero user-visible benefit, since nobody but the developer ever sees those names. Anywhere the two names meet in code (e.g. `Sidebar.jsx` reading `c.isMainStory`), there's a comment noting the mismatch is intentional.
 
 ## Open Questions
 None currently.

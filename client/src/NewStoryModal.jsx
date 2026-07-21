@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { listUsers } from "./api/auth";
-import { createMainStory } from "./api/conversations";
+import { createStory } from "./api/conversations";
 
 const ROLES = [
   "Rockerboy",
@@ -26,7 +26,7 @@ function isValidLevel(level) {
   return level !== "" && Number.isInteger(n) && n >= 1 && n <= 20;
 }
 
-export default function NewMainStoryModal({ onCreated, onCancel }) {
+export default function NewStoryModal({ onCreated, onCancel }) {
   const [roster, setRoster] = useState([]);
   const [names, setNames] = useState({});
   const [details, setDetails] = useState({});
@@ -60,7 +60,7 @@ export default function NewMainStoryModal({ onCreated, onCancel }) {
       const characterDetails = Object.fromEntries(
         roster.map((u) => [u.username, { role: details[u.username].role, level: Number(details[u.username].level) }]),
       );
-      const conversation = await createMainStory(characterNames, characterDetails);
+      const conversation = await createStory(characterNames, characterDetails);
       onCreated(conversation.id);
     } catch (err) {
       setError(err.message);
@@ -71,7 +71,7 @@ export default function NewMainStoryModal({ onCreated, onCancel }) {
   return (
     <div className="modal-overlay" onClick={onCancel}>
       <div className="modal-panel" onClick={(e) => e.stopPropagation()}>
-        <h2>New Main Story</h2>
+        <h2>New Story</h2>
         <p className="modal-subtitle">
           Character names, roles, and levels are locked in once this story begins.
         </p>

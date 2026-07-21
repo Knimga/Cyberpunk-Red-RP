@@ -48,6 +48,15 @@ function App() {
   }
 
   const selectedConversation = conversations.find((c) => c.id === selectedConversationId);
+  // A chapter is only "active" (mutable) while no later chapter in the same
+  // story exists yet — mirrors the server's own assertActiveChapter check.
+  // Always true for a conversation with no storyId (regular conversations,
+  // and any Main Story not yet part of a story).
+  const isActiveChapter =
+    !selectedConversation?.storyId ||
+    !conversations.some(
+      (c) => c.storyId === selectedConversation.storyId && new Date(c.createdAt) > new Date(selectedConversation.createdAt),
+    );
 
   return (
     <div id="layout">
@@ -66,6 +75,7 @@ function App() {
         isAdmin={session.isAdmin}
         conversationId={selectedConversationId}
         myCharacterName={selectedConversation?.characterNames?.[session.username]}
+        isActiveChapter={isActiveChapter}
         onConversationCreated={handleConversationCreated}
         onActivity={refreshConversations}
       />

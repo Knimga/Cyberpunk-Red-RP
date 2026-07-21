@@ -7,6 +7,7 @@ import cors from "cors";
 import { SESSION_SECRET } from "./config/users.js";
 import authRouter from "./routes/auth.js";
 import conversationsRouter from "./routes/conversations.js";
+import storiesRouter from "./routes/stories.js";
 
 // A missing var here wouldn't crash the app — e.g. cookie-parser silently
 // accepts an undefined signing secret instead of throwing, which would
@@ -44,6 +45,7 @@ app.use(cookieParser(SESSION_SECRET));
 
 app.use("/api/auth", authRouter);
 app.use("/api/conversations", conversationsRouter);
+app.use("/api/stories", storiesRouter);
 
 // Serves the built frontend in production, where Express and the client are
 // deployed as a single Render Web Service (same origin — no CORS needed for
