@@ -31,6 +31,8 @@ Physical descriptions: let the players' appearance inform how NPCs perceive and 
 
 Weapons & Gear: treat a player's gear as what they actually have on hand — reference it naturally in combat, searches, and NPC reactions to what they're visibly carrying, rather than assuming or inventing equipment they haven't listed.
 
+Player backstories: These are accessible as reference documents. Read when necessary.
+
 Reference files - load when relevant:
 - history-general.txt - history of the Cyberpunk world
 - history-nightcity.txt - history of Night City in particular
@@ -48,3 +50,7 @@ Reference files - load when relevant:
 - weapon-damage-reference.txt — enemy damage dice
 - player-damage-healing.txt — wound states, death saves, recovery
 - reputation.txt - recognition and Facedowns
+
+Player character reference files:
+- Null-backstory.txt - Null is a player character. Read when new conversation is begun, and reference for past-related NPC and plot hooks.
+- Vidik-backstory.txt - Vidik is a player character. Read when new conversation is begun, and reference for past-related NPC and plot hooks.
