@@ -86,6 +86,14 @@ export default function ChatView({
           setAwaitingReply(false);
           return;
         }
+        // No message row either — a character field (currently just HP)
+        // changed on the server. Nothing for the message list to do; just
+        // refresh the conversation list so the Party panel's derived Wound
+        // State picks up the new value.
+        if (type === "character-updated") {
+          onActivity?.();
+          return;
+        }
         if (type === "updated") {
           setMessages((prev) => prev.map((m) => (m.id === message.id ? message : m)));
         } else if (type === "deleted") {

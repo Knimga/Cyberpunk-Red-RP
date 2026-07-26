@@ -48,6 +48,10 @@ function App() {
   }
 
   const selectedConversation = conversations.find((c) => c.id === selectedConversationId);
+  // The other player's username — derived from characterNames' own keys
+  // rather than a separate roster fetch, since it's already right there on
+  // whatever conversation is selected (always exactly one other user).
+  const otherUsername = Object.keys(selectedConversation?.characterNames ?? {}).find((u) => u !== session.username);
   // A chapter is only "active" (mutable) while no later chapter in the same
   // story exists yet — mirrors the server's own assertActiveChapter check.
   // Always true for a conversation with no storyId (regular conversations,
@@ -85,10 +89,20 @@ function App() {
         myCharacterDetails={selectedConversation?.characterDetails?.[session.username]}
         myAvatarUrl={selectedConversation?.avatarImages?.[session.username]}
         onAvatarUploaded={refreshConversations}
+        myHp={selectedConversation?.characterHp?.[session.username]}
+        onHpSaved={refreshConversations}
+        mySp={selectedConversation?.characterSp?.[session.username]}
+        onSpSaved={refreshConversations}
         myDescription={selectedConversation?.characterDescriptions?.[session.username]}
         onDescriptionSaved={refreshConversations}
         myGear={selectedConversation?.characterGear?.[session.username]}
         onGearSaved={refreshConversations}
+        partyCharacterName={otherUsername && selectedConversation?.characterNames?.[otherUsername]}
+        partyCharacterDetails={otherUsername && selectedConversation?.characterDetails?.[otherUsername]}
+        partyAvatarUrl={otherUsername && selectedConversation?.avatarImages?.[otherUsername]}
+        partyDescription={otherUsername && selectedConversation?.characterDescriptions?.[otherUsername]}
+        partyGear={otherUsername && selectedConversation?.characterGear?.[otherUsername]}
+        partyHp={otherUsername && selectedConversation?.characterHp?.[otherUsername]}
       />
     </div>
   );

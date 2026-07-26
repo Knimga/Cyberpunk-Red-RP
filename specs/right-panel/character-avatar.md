@@ -4,7 +4,7 @@
 Planned
 
 ## Summary
-Extends [Main Story](main-story.md)'s character identity block in the right panel: each player can upload a portrait image for their character, shown in a fixed-size frame beneath the character name header. Unlike the character name, role, and level — locked forever at creation — the avatar is optional at creation time and replaceable at any time afterward.
+Extends [Main Story](../conversations/main-story.md)'s character identity block in the right panel: each player can upload a portrait image for their character, shown in a fixed-size frame beneath the character name header. Unlike the character name, role, and level — locked forever at creation — the avatar is optional at creation time and replaceable at any time afterward.
 
 ## Requirements
 - [ ] In a Main Story conversation's right panel, a 250px × 300px frame appears below the name-header-and-Role/Level grouping, separated from it by an `<hr>`

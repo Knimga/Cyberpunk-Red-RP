@@ -31,7 +31,7 @@ A shared web app for two players to collaboratively roleplay with Claude as the 
 ## UI Layout
 - Left vertical panel: conversation list and conversation management
 - Central area: selected conversation and messages; main interation
-- Right vertical panel: user in-game tools and character-specific displays; column of components separated by h-rules
+- Right vertical panel: user in-game tools and character-specific displays; column of components separated by h-rules. Some info here is passed to the LLM as part of player prompts.
 
 ## Post-MVP (Long-Term Goals)
 - Full Cyberpunk Red game system integration

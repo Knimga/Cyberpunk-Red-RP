@@ -42,7 +42,19 @@ function formatFieldBlock(heading, characterNames, fieldValues) {
   return lines.length > 0 ? `\n\n${heading}:\n${lines.join("\n")}` : "";
 }
 
-function buildPlayerRoster(characterNames, characterDetails, characterDescriptions, characterGear) {
+// Thresholds mirrored client-side in HpTracker.jsx — keep both in sync if
+// either changes. `max === 0` is the Story-creation default before a player
+// has set a real HP value, not a genuine "0 max HP" reading, so it's treated
+// as unset rather than run through the thresholds below.
+function computeWoundState(current, max) {
+  if (current == null || max == null || max === 0) return null;
+  if (current === max) return "Healthy";
+  if (current > max / 2) return "Lightly Wounded";
+  if (current >= 1) return "Seriously Wounded";
+  return "Mortally Wounded";
+}
+
+function buildPlayerRoster(characterNames, characterDetails, characterDescriptions, characterGear, characterHp) {
   if (!characterNames) {
     return `The two players are ${users.map((u) => u.username).join(" and ")}.`;
   }
@@ -59,6 +71,16 @@ function buildPlayerRoster(characterNames, characterDetails, characterDescriptio
   );
   roster += formatFieldBlock("Weapons & Gear", characterNames, characterGear);
 
+  // Only the derived Wound State reaches the model — raw current/max HP
+  // numbers are never included in any Claude request (see character-hp.md).
+  const characterWoundStates = Object.fromEntries(
+    Object.keys(characterNames).map((username) => [
+      username,
+      computeWoundState(characterHp?.[username]?.current, characterHp?.[username]?.max),
+    ]),
+  );
+  roster += formatFieldBlock("Wound State", characterNames, characterWoundStates);
+
   return roster;
 }
 
@@ -70,8 +92,9 @@ export async function generateReply(
   characterDetails = null,
   characterDescriptions = null,
   characterGear = null,
+  characterHp = null,
 ) {
-  const systemText = `${loadSystemPrompt()}\n\n${buildPlayerRoster(characterNames, characterDetails, characterDescriptions, characterGear)}`;
+  const systemText = `${loadSystemPrompt()}\n\n${buildPlayerRoster(characterNames, characterDetails, characterDescriptions, characterGear, characterHp)}`;
   const system = [{ type: "text", text: systemText, cache_control: CACHE_CONTROL }];
 
   const tools = await getMcpTools();

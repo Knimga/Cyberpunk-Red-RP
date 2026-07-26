@@ -76,6 +76,30 @@ export async function saveCharacterGear(conversationId, gear) {
   return res.json();
 }
 
+export async function saveCharacterHp(conversationId, hp) {
+  const res = await fetch(`${API_BASE}/${conversationId}/hp`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    credentials: "include",
+    body: JSON.stringify(hp),
+  });
+  const error = await parseErrorOr(res, "Failed to save HP");
+  if (error) throw new Error(error);
+  return res.json();
+}
+
+export async function saveCharacterSp(conversationId, sp) {
+  const res = await fetch(`${API_BASE}/${conversationId}/sp`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    credentials: "include",
+    body: JSON.stringify(sp),
+  });
+  const error = await parseErrorOr(res, "Failed to save SP");
+  if (error) throw new Error(error);
+  return res.json();
+}
+
 export async function renameConversation(conversationId, name) {
   const res = await fetch(`${API_BASE}/${conversationId}`, {
     method: "PATCH",

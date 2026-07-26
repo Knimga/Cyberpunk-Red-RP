@@ -191,6 +191,8 @@ router.get("/", async (req, res) => {
       avatarImages: conversations.avatarImages,
       characterDescriptions: conversations.characterDescriptions,
       characterGear: conversations.characterGear,
+      characterHp: conversations.characterHp,
+      characterSp: conversations.characterSp,
       createdAt: conversations.createdAt,
       lastMessageAt: conversations.lastMessageAt,
     })
@@ -255,6 +257,9 @@ router.post("/main-story", async (req, res) => {
 
   const [story] = await db.insert(stories).values({ name: storyName }).returning();
 
+  const characterHp = Object.fromEntries(users.map((u) => [u.username, { current: 0, max: 0 }]));
+  const characterSp = Object.fromEntries(users.map((u) => [u.username, { current: 0, max: 0 }]));
+
   const [conversation] = await db
     .insert(conversations)
     .values({
@@ -263,6 +268,8 @@ router.post("/main-story", async (req, res) => {
       storyId: story.id,
       characterNames: capitalized,
       characterDetails: details,
+      characterHp,
+      characterSp,
       lastMessageAt: new Date(),
     })
     .returning();
@@ -485,6 +492,95 @@ router.patch("/:id/gear", async (req, res) => {
   res.json({ characterGear });
 });
 
+router.patch("/:id/hp", async (req, res) => {
+  const { current, max } = req.body ?? {};
+  if (current === undefined && max === undefined) {
+    return res.status(400).json({ error: "current and/or max is required" });
+  }
+
+  const [conversation] = await db
+    .select({
+      isMainStory: conversations.isMainStory,
+      characterHp: conversations.characterHp,
+      storyId: conversations.storyId,
+      createdAt: conversations.createdAt,
+    })
+    .from(conversations)
+    .where(eq(conversations.id, req.params.id));
+
+  if (!conversation) {
+    return res.status(404).json({ error: "Conversation not found" });
+  }
+  if (!conversation.isMainStory) {
+    return res.status(400).json({ error: "HP is only supported for Main Story conversations" });
+  }
+  if (!(await assertActiveChapter(req.params.id, conversation, res))) return;
+
+  const existing = conversation.characterHp?.[req.user.username] ?? { current: 0, max: 0 };
+  const merged = {
+    current: current !== undefined ? Number(current) : existing.current,
+    max: max !== undefined ? Number(max) : existing.max,
+  };
+
+  if (!Number.isInteger(merged.max) || merged.max < 1) {
+    return res.status(400).json({ error: "Max HP must be a whole number of 1 or more" });
+  }
+  if (!Number.isInteger(merged.current) || merged.current > merged.max) {
+    return res.status(400).json({ error: "Current HP must be a whole number no greater than Max HP" });
+  }
+
+  const characterHp = { ...(conversation.characterHp ?? {}), [req.user.username]: merged };
+
+  await db.update(conversations).set({ characterHp }).where(eq(conversations.id, req.params.id));
+  publish(req.params.id, { type: "character-updated" });
+
+  res.json({ characterHp });
+});
+
+router.patch("/:id/sp", async (req, res) => {
+  const { current, max } = req.body ?? {};
+  if (current === undefined && max === undefined) {
+    return res.status(400).json({ error: "current and/or max is required" });
+  }
+
+  const [conversation] = await db
+    .select({
+      isMainStory: conversations.isMainStory,
+      characterSp: conversations.characterSp,
+      storyId: conversations.storyId,
+      createdAt: conversations.createdAt,
+    })
+    .from(conversations)
+    .where(eq(conversations.id, req.params.id));
+
+  if (!conversation) {
+    return res.status(404).json({ error: "Conversation not found" });
+  }
+  if (!conversation.isMainStory) {
+    return res.status(400).json({ error: "SP is only supported for Main Story conversations" });
+  }
+  if (!(await assertActiveChapter(req.params.id, conversation, res))) return;
+
+  const existing = conversation.characterSp?.[req.user.username] ?? { current: 0, max: 0 };
+  const merged = {
+    current: current !== undefined ? Number(current) : existing.current,
+    max: max !== undefined ? Number(max) : existing.max,
+  };
+
+  if (!Number.isInteger(merged.max) || merged.max < 1) {
+    return res.status(400).json({ error: "Max SP must be a whole number of 1 or more" });
+  }
+  if (!Number.isInteger(merged.current) || merged.current > merged.max) {
+    return res.status(400).json({ error: "Current SP must be a whole number no greater than Max SP" });
+  }
+
+  const characterSp = { ...(conversation.characterSp ?? {}), [req.user.username]: merged };
+
+  await db.update(conversations).set({ characterSp }).where(eq(conversations.id, req.params.id));
+
+  res.json({ characterSp });
+});
+
 router.post("/:id/summarize", async (req, res) => {
   if (!req.user.isAdmin) {
     return res.status(403).json({ error: "Only the admin can start a new chapter" });
@@ -567,6 +663,8 @@ router.post("/:id/new-chapter", async (req, res) => {
         avatarImages: conversation.avatarImages,
         characterDescriptions: conversation.characterDescriptions,
         characterGear: conversation.characterGear,
+        characterHp: conversation.characterHp,
+        characterSp: conversation.characterSp,
         lastMessageAt: new Date(),
       })
       .returning();
@@ -735,6 +833,7 @@ router.post("/:id/respond", async (req, res) => {
       characterDetails: conversations.characterDetails,
       characterDescriptions: conversations.characterDescriptions,
       characterGear: conversations.characterGear,
+      characterHp: conversations.characterHp,
       storyId: conversations.storyId,
       createdAt: conversations.createdAt,
     })
@@ -774,6 +873,7 @@ router.post("/:id/respond", async (req, res) => {
       conversation?.characterDetails ?? null,
       conversation?.characterDescriptions ?? null,
       conversation?.characterGear ?? null,
+      conversation?.characterHp ?? null,
     );
 
     const [saved] = await db

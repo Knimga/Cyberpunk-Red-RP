@@ -1,6 +1,12 @@
+import { useState } from "react";
+import { ScrollText, Briefcase, Earth } from "lucide-react";
 import DiceRoller from "./DiceRoller";
 import AvatarUpload from "./AvatarUpload";
+import HpTracker from "./HpTracker";
+import SpTracker from "./SpTracker";
 import CharacterTextField from "./CharacterTextField";
+import Party from "./Party";
+import MapModal from "./MapModal";
 import { saveCharacterDescription, saveCharacterGear } from "./api/conversations";
 
 // The right vertical bar — mirrors Sidebar.jsx on the left. Owns the panel's
@@ -12,11 +18,23 @@ export default function RightPanel({
   myCharacterDetails,
   myAvatarUrl,
   onAvatarUploaded,
+  myHp,
+  onHpSaved,
+  mySp,
+  onSpSaved,
   myDescription,
   onDescriptionSaved,
   myGear,
   onGearSaved,
+  partyCharacterName,
+  partyCharacterDetails,
+  partyAvatarUrl,
+  partyDescription,
+  partyGear,
+  partyHp,
 }) {
+  const [mapOpen, setMapOpen] = useState(false);
+
   return (
     <nav id="right-panel">
       {myCharacterName && (
@@ -29,21 +47,46 @@ export default function RightPanel({
           )}
           <hr />
           <AvatarUpload conversationId={conversationId} avatarUrl={myAvatarUrl} onUploaded={onAvatarUploaded} />
-          <CharacterTextField
-            conversationId={conversationId}
-            label="Description"
-            placeholder="What does your character look like?"
-            value={myDescription}
-            onSave={saveCharacterDescription}
-            onSaved={onDescriptionSaved}
-          />
-          <CharacterTextField
-            conversationId={conversationId}
-            label="Weapons & Gear"
-            placeholder="What is your character carrying?"
-            value={myGear}
-            onSave={saveCharacterGear}
-            onSaved={onGearSaved}
+          <HpTracker conversationId={conversationId} hp={myHp} onSaved={onHpSaved} />
+          <SpTracker conversationId={conversationId} sp={mySp} onSaved={onSpSaved} />
+          <hr />
+          <div className="character-actions-row">
+            <CharacterTextField
+              conversationId={conversationId}
+              icon={ScrollText}
+              label="Description"
+              buttonLabel="Description"
+              placeholder="What does your character look like?"
+              value={myDescription}
+              onSave={saveCharacterDescription}
+              onSaved={onDescriptionSaved}
+            />
+            <CharacterTextField
+              conversationId={conversationId}
+              icon={Briefcase}
+              label="Weapons & Gear"
+              buttonLabel="Gear"
+              placeholder="What is your character carrying?"
+              value={myGear}
+              onSave={saveCharacterGear}
+              onSaved={onGearSaved}
+            />
+            <div className="action-item">
+              <button type="button" className="icon-button" onClick={() => setMapOpen(true)}>
+                <Earth size={22} />
+              </button>
+              <span className="action-label">Map</span>
+            </div>
+          </div>
+          {mapOpen && <MapModal onClose={() => setMapOpen(false)} />}
+          <hr />
+          <Party
+            characterName={partyCharacterName}
+            characterDetails={partyCharacterDetails}
+            avatarUrl={partyAvatarUrl}
+            description={partyDescription}
+            gear={partyGear}
+            hp={partyHp}
           />
           <hr />
         </>

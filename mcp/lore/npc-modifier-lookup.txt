@@ -1,6 +1,7 @@
 # ================================
 # NPC COMBAT MODIFIER LOOKUP (ATTACK & DEFENSE)
 # ================================
+# STATs are for player characters only.
 # Each NPC uses one COMBAT NUMBER for both attacking and defending.
 # Attack:  Combat Number + 1d10  vs  the target's defense roll (or a set DV).
 # Defense: Combat Number + 1d10  when a player attacks them (dodge/parry).
