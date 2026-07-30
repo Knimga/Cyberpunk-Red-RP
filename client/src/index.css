@@ -1,21 +1,25 @@
-@import url('https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@400;500;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@400;500;600;700&display=swap');
 
 body {
   font-family: 'Chakra Petch', sans-serif;
 }
 
+/* Cyberpunk RED is a dark-only surface by design — no light-mode branch. */
 :root {
-  --text: #6b6375;
-  --text-h: #08060d;
-  --bg: #fff;
-  --border: #e5e4e7;
-  --code-bg: #f4f3ec;
-  --accent: #aa3bff;
-  --accent-bg: rgba(170, 59, 255, 0.1);
-  --accent-border: rgba(170, 59, 255, 0.5);
-  --social-bg: rgba(244, 243, 236, 0.5);
+  --text: #8b93a7;
+  --text-h: #edf1f7;
+  --bg: #0a0b10;
+  --bg-raised: #101219;
+  --border: #262a38;
+  --code-bg: #14161f;
+  --accent: #ff2b4d;
+  --accent-bg: rgba(255, 43, 77, 0.1);
+  --accent-border: rgba(255, 43, 77, 0.45);
+  --accent-2: #2fe4ff;
+  --accent-2-bg: rgba(47, 228, 255, 0.1);
+  --social-bg: rgba(38, 42, 56, 0.5);
   --shadow:
-    rgba(0, 0, 0, 0.1) 0 10px 15px -3px, rgba(0, 0, 0, 0.05) 0 4px 6px -2px;
+    rgba(0, 0, 0, 0.5) 0 10px 25px -5px, rgba(0, 0, 0, 0.3) 0 4px 8px -2px;
 
   --sans: system-ui, 'Segoe UI', Roboto, sans-serif;
   --heading: 'Chakra Petch', sans-serif;
@@ -23,7 +27,7 @@ body {
 
   font: 16px/145% var(--sans);
   letter-spacing: 0.18px;
-  color-scheme: light dark;
+  color-scheme: dark;
   color: var(--text);
   background: var(--bg);
   font-synthesis: none;
@@ -36,28 +40,13 @@ body {
   }
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --text: #9ca3af;
-    --text-h: #f3f4f6;
-    --bg: #16171d;
-    --border: #2e303a;
-    --code-bg: #1f2028;
-    --accent: #c084fc;
-    --accent-bg: rgba(192, 132, 252, 0.15);
-    --accent-border: rgba(192, 132, 252, 0.5);
-    --social-bg: rgba(47, 48, 58, 0.5);
-    --shadow:
-      rgba(0, 0, 0, 0.4) 0 10px 15px -3px, rgba(0, 0, 0, 0.25) 0 4px 6px -2px;
-  }
-
-  #social .button-icon {
-    filter: invert(1) brightness(2);
-  }
-}
-
 body {
   margin: 0;
+  background:
+    radial-gradient(ellipse 900px 500px at 15% -10%, rgba(255, 43, 77, 0.06), transparent),
+    radial-gradient(ellipse 900px 600px at 100% 10%, rgba(47, 228, 255, 0.05), transparent),
+    var(--bg);
+  background-attachment: fixed;
 }
 
 #root {
@@ -73,6 +62,8 @@ h2 {
   font-family: var(--heading);
   font-weight: 500;
   color: var(--text-h);
+  text-transform: uppercase;
+  letter-spacing: 0.6px;
 }
 
 h1 {

@@ -82,6 +82,7 @@ function App() {
         isActiveChapter={isActiveChapter}
         onConversationCreated={handleConversationCreated}
         onActivity={refreshConversations}
+        myReady={selectedConversation?.characterReady?.[session.username]}
       />
       <RightPanel
         conversationId={selectedConversationId}
@@ -103,6 +104,7 @@ function App() {
         partyDescription={otherUsername && selectedConversation?.characterDescriptions?.[otherUsername]}
         partyGear={otherUsername && selectedConversation?.characterGear?.[otherUsername]}
         partyHp={otherUsername && selectedConversation?.characterHp?.[otherUsername]}
+        partyReady={otherUsername && selectedConversation?.characterReady?.[otherUsername]}
       />
     </div>
   );

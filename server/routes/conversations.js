@@ -193,6 +193,7 @@ router.get("/", async (req, res) => {
       characterGear: conversations.characterGear,
       characterHp: conversations.characterHp,
       characterSp: conversations.characterSp,
+      characterReady: conversations.characterReady,
       createdAt: conversations.createdAt,
       lastMessageAt: conversations.lastMessageAt,
     })
@@ -259,6 +260,7 @@ router.post("/main-story", async (req, res) => {
 
   const characterHp = Object.fromEntries(users.map((u) => [u.username, { current: 0, max: 0 }]));
   const characterSp = Object.fromEntries(users.map((u) => [u.username, { current: 0, max: 0 }]));
+  const characterReady = Object.fromEntries(users.map((u) => [u.username, false]));
 
   const [conversation] = await db
     .insert(conversations)
@@ -270,6 +272,7 @@ router.post("/main-story", async (req, res) => {
       characterDetails: details,
       characterHp,
       characterSp,
+      characterReady,
       lastMessageAt: new Date(),
     })
     .returning();
@@ -356,6 +359,25 @@ router.get("/:id/events", (req, res) => {
 
   const keepAlive = setInterval(() => res.write(":\n\n"), 20000);
   req.on("close", () => clearInterval(keepAlive));
+});
+
+router.post("/:id/typing", async (req, res) => {
+  const [conversation] = await db
+    .select({ isMainStory: conversations.isMainStory, characterNames: conversations.characterNames })
+    .from(conversations)
+    .where(eq(conversations.id, req.params.id));
+
+  if (!conversation) {
+    return res.status(404).json({ error: "Conversation not found" });
+  }
+
+  publish(req.params.id, {
+    type: "typing",
+    sender: resolveSender(conversation, req.user.username),
+    senderUsername: req.user.username,
+  });
+
+  res.status(204).end();
 });
 
 router.post("/:id/messages", async (req, res) => {
@@ -581,6 +603,38 @@ router.patch("/:id/sp", async (req, res) => {
   res.json({ characterSp });
 });
 
+router.patch("/:id/ready", async (req, res) => {
+  const { ready } = req.body ?? {};
+  if (typeof ready !== "boolean") {
+    return res.status(400).json({ error: "ready must be true or false" });
+  }
+
+  const [conversation] = await db
+    .select({
+      isMainStory: conversations.isMainStory,
+      characterReady: conversations.characterReady,
+      storyId: conversations.storyId,
+      createdAt: conversations.createdAt,
+    })
+    .from(conversations)
+    .where(eq(conversations.id, req.params.id));
+
+  if (!conversation) {
+    return res.status(404).json({ error: "Conversation not found" });
+  }
+  if (!conversation.isMainStory) {
+    return res.status(400).json({ error: "Ready status is only supported for Main Story conversations" });
+  }
+  if (!(await assertActiveChapter(req.params.id, conversation, res))) return;
+
+  const characterReady = { ...(conversation.characterReady ?? {}), [req.user.username]: ready };
+
+  await db.update(conversations).set({ characterReady }).where(eq(conversations.id, req.params.id));
+  publish(req.params.id, { type: "character-updated" });
+
+  res.json({ characterReady });
+});
+
 router.post("/:id/summarize", async (req, res) => {
   if (!req.user.isAdmin) {
     return res.status(403).json({ error: "Only the admin can start a new chapter" });
@@ -665,6 +719,10 @@ router.post("/:id/new-chapter", async (req, res) => {
         characterGear: conversation.characterGear,
         characterHp: conversation.characterHp,
         characterSp: conversation.characterSp,
+        // Deliberately not carried over from the outgoing chapter, unlike
+        // every other field here — "ready" is a signal about the round in
+        // progress, and a new chapter starts a fresh scene with none yet.
+        characterReady: Object.fromEntries(users.map((u) => [u.username, false])),
         lastMessageAt: new Date(),
       })
       .returning();
@@ -888,7 +946,14 @@ router.post("/:id/respond", async (req, res) => {
 
     await db
       .update(conversations)
-      .set({ lastMessageAt: saved.createdAt })
+      .set({
+        lastMessageAt: saved.createdAt,
+        // A reply closes out the round — both players' ready flags reset,
+        // regardless of who was or wasn't marked. The "created" publish
+        // below already triggers a refetch on every open client, so no
+        // separate character-updated broadcast is needed for this reset.
+        characterReady: Object.fromEntries(users.map((u) => [u.username, false])),
+      })
       .where(eq(conversations.id, conversationId));
 
     publish(conversationId, { type: "created", message: saved });

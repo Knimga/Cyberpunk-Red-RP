@@ -50,13 +50,19 @@ Confirmed via Playwright on a disposable test story: both "Description" and "Wea
 - [ ] Everything else about the fields (server validation, persistence, DM roster wiring, absence on non-Story conversations) is unchanged
 
 ## Retrofit: icon-button row
-- [x] `npm install lucide-react` in `client/`
+- [x] `npm install lucide-react` in `client/` (later reverted — see below)
 - [x] `client/src/CharacterTextField.jsx` — new `icon`/`buttonLabel` props; toggle control renders as `.action-item` (`.icon-button` with the icon, `.action-label` caption beneath), modal unchanged (still titled by `label`)
 - [x] `client/src/RightPanel.jsx` — Description (`ScrollText`) and Weapons & Gear (`Briefcase`, caption "Gear") plus the Map placeholder (see tasks-character-map.md) wrapped in one `.character-actions-row`
 - [x] `client/src/App.css` — `.character-actions-row`, `.action-item`, `.icon-button` (+ `:hover`/`:disabled`), `.action-label`; removed dead `.field-toggle` and the old centering rule on `.character-text-field`
 
+## Retrofit: lucide-react → emoji (matching the UI handoff mockup exactly)
+- [x] `client/src/CharacterTextField.jsx` — `icon` is now a plain string rendered in `.icon-emoji`, not a component
+- [x] `client/src/RightPanel.jsx` — Description/Gear/Map now pass `"📝"`/`"💼"`/`"🌐"` instead of `ScrollText`/`Briefcase`/`Earth`
+- [x] `client/src/App.css` — new `.icon-emoji` (font-size for the glyph); `.icon-button`'s own color/hover rules are now purely decorative for the button chrome, no longer affecting the icon itself
+- [x] `npm uninstall lucide-react` — confirmed nothing else in the app imported it
+
 ## Verification (icon-button row)
-Confirmed via Playwright on a disposable test story (deleted afterward, real stories untouched): the row renders exactly 3 `.action-item`s with captions "Description"/"Gear"/"Map", 3 SVG icons render, the Map button is disabled, an icon's computed `color` inherits from its surrounding text color (confirming `currentColor` behavior, not a hardcoded fill), and clicking the Description icon still opens its modal correctly. Boxes below are for you to confirm yourself.
+Confirmed via Playwright on a disposable test story (deleted afterward, real stories untouched), across both the original lucide-react pass and the later emoji reversion: the row renders exactly 3 `.action-item`s with captions "Description"/"Gear"/"Map", the Map button is disabled/enabled correctly at each stage, and clicking the Description icon still opens its modal correctly throughout. Boxes below are for you to confirm yourself.
 - [ ] Description and Weapons & Gear render as small square icon buttons in a row, not text-label buttons
 - [ ] Description's icon is a scroll/text icon; Weapons & Gear's is a briefcase
 - [ ] Each button has a small caption centered beneath it: "Description" and "Gear" (not "Weapons & Gear")

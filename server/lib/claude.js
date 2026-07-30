@@ -9,7 +9,7 @@ const MAX_TOOL_ROUNDTRIPS = 5;
 
 const client = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
 
-const MODEL = "claude-sonnet-5";
+const MODEL = "claude-opus-5";
 const PROMPT_PATH = fileURLToPath(new URL("../config/dm-system-prompt.txt", import.meta.url));
 const SUMMARY_PROMPT_PATH = fileURLToPath(new URL("../config/chapter-summary-prompt.txt", import.meta.url));
 

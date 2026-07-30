@@ -4,11 +4,11 @@ import { computeWoundState, woundStateColorClass } from "./woundState";
 
 // The other player's character, at a glance — read-only, sourced entirely
 // from data the conversation list already carries (characterNames/Details/
-// avatarImages/characterDescriptions/characterGear/characterHp), no fetch of
-// its own. Wound State (never raw HP) updates live via the "character-updated"
-// SSE event handled in ChatView.jsx, which triggers the same refetch that
-// keeps everything else here current.
-export default function Party({ characterName, characterDetails, avatarUrl, description, gear, hp }) {
+// avatarImages/characterDescriptions/characterGear/characterHp/characterReady),
+// no fetch of its own. Wound State and ready status both update live via the
+// "character-updated" SSE event handled in ChatView.jsx, which triggers the
+// same refetch that keeps everything else here current.
+export default function Party({ characterName, characterDetails, avatarUrl, description, gear, hp, ready }) {
   const [modalOpen, setModalOpen] = useState(false);
 
   if (!characterName || !characterDetails) return null;
@@ -24,6 +24,12 @@ export default function Party({ characterName, characterDetails, avatarUrl, desc
           <strong className="party-member-name">{characterName.toUpperCase()}</strong>
           <span className="party-member-level-role">
             Level {characterDetails.level} {characterDetails.role}
+          </span>
+          <span className="party-ready-status">
+            <span className={`party-ready-dot${ready ? " active" : ""}`} />
+            <span className={`party-ready-label${ready ? " active" : ""}`}>
+              {ready ? "Ready for DM" : "Still writing…"}
+            </span>
           </span>
         </div>
         {woundState && <span className={`wound-state ${colorClass}`}>{woundState}</span>}

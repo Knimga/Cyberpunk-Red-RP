@@ -100,6 +100,18 @@ export async function saveCharacterSp(conversationId, sp) {
   return res.json();
 }
 
+export async function saveCharacterReady(conversationId, ready) {
+  const res = await fetch(`${API_BASE}/${conversationId}/ready`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    credentials: "include",
+    body: JSON.stringify({ ready }),
+  });
+  const error = await parseErrorOr(res, "Failed to update ready status");
+  if (error) throw new Error(error);
+  return res.json();
+}
+
 export async function renameConversation(conversationId, name) {
   const res = await fetch(`${API_BASE}/${conversationId}`, {
     method: "PATCH",
@@ -171,6 +183,15 @@ export async function submitRoll(conversationId, payload) {
   });
   const error = await parseErrorOr(res, "Failed to roll");
   if (error) throw new Error(error);
+}
+
+// Fire-and-forget — callers don't await or handle failures, a missed ping
+// just means the other player's indicator doesn't refresh this once.
+export async function sendTypingPing(conversationId) {
+  await fetch(`${API_BASE}/${conversationId}/typing`, {
+    method: "POST",
+    credentials: "include",
+  });
 }
 
 export async function requestReply(conversationId) {

@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 
 const MAX_LENGTH = 500;
 
-export default function CharacterTextField({ conversationId, icon: Icon, label, buttonLabel, placeholder, value, onSave, onSaved }) {
+export default function CharacterTextField({ conversationId, icon, label, buttonLabel, placeholder, value, onSave, onSaved }) {
   const [expanded, setExpanded] = useState(false);
   const [draft, setDraft] = useState("");
   const [saving, setSaving] = useState(false);
@@ -46,7 +46,7 @@ export default function CharacterTextField({ conversationId, icon: Icon, label, 
     <div className="character-text-field">
       <div className="action-item">
         <button type="button" className="icon-button" onClick={expand}>
-          <Icon size={22} />
+          <span className="icon-emoji">{icon}</span>
         </button>
         <span className="action-label">{buttonLabel}</span>
       </div>

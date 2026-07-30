@@ -4,10 +4,15 @@ import {
   sendMessage,
   createConversation,
   requestReply,
+  sendTypingPing,
+  saveCharacterReady,
   subscribeToEvents,
   editMessage,
   deleteMessage,
 } from "./api/conversations";
+
+const TYPING_PING_THROTTLE_MS = 2000;
+const TYPING_INDICATOR_TIMEOUT_MS = 4000;
 import AnimatedGMReply from "./AnimatedGMReply";
 
 // Renders **bold** and *italic* asterisk markup as <strong>/<em> instead of
@@ -34,6 +39,7 @@ export default function ChatView({
   isActiveChapter = true,
   onConversationCreated,
   onActivity,
+  myReady,
 }) {
   const [messages, setMessages] = useState([]);
   const [draft, setDraft] = useState("");
@@ -46,8 +52,11 @@ export default function ChatView({
   // conversation switch renders instantly, so revisiting a long
   // conversation never forces a replay.
   const [liveMessageIds, setLiveMessageIds] = useState(() => new Set());
+  const [typingSender, setTypingSender] = useState(null);
   const bottomRef = useRef(null);
   const textareaRef = useRef(null);
+  const lastTypingPingRef = useRef(0);
+  const typingTimeoutRef = useRef(null);
 
   useEffect(() => {
     // Reset local state on every conversation switch (including to "none
@@ -57,6 +66,9 @@ export default function ChatView({
     setNotice(null);
     setLiveMessageIds(new Set());
     setEditingId(null);
+    setTypingSender(null);
+    clearTimeout(typingTimeoutRef.current);
+    lastTypingPingRef.current = 0;
 
     if (!conversationId) return;
 
@@ -73,7 +85,7 @@ export default function ChatView({
       if (cancelled) return;
       setMessages(history);
 
-      unsubscribe = subscribeToEvents(conversationId, ({ type, message }) => {
+      unsubscribe = subscribeToEvents(conversationId, ({ type, message, sender, senderUsername }) => {
         // "generating"/"failed" have no message row — they only toggle the
         // shared spinner, for both players, not just whoever clicked "Ask
         // the DM". Handled first and returned early so they don't fall into
@@ -94,6 +106,17 @@ export default function ChatView({
           onActivity?.();
           return;
         }
+        // Also no message row — a presence ping, not a persisted event.
+        // Ignore our own typing; otherwise (re)arm the auto-clear timer so
+        // the indicator disappears ~4s after the other player goes idle.
+        if (type === "typing") {
+          if (senderUsername !== username) {
+            setTypingSender(sender);
+            clearTimeout(typingTimeoutRef.current);
+            typingTimeoutRef.current = setTimeout(() => setTypingSender(null), TYPING_INDICATOR_TIMEOUT_MS);
+          }
+          return;
+        }
         if (type === "updated") {
           setMessages((prev) => prev.map((m) => (m.id === message.id ? message : m)));
         } else if (type === "deleted") {
@@ -104,6 +127,10 @@ export default function ChatView({
             setAwaitingReply(false);
             setLiveMessageIds((prev) => new Set(prev).add(message.id));
           }
+          // A message just landed, so whatever was being typed for it is
+          // sent — no need to wait out the rest of the auto-clear timer.
+          setTypingSender(null);
+          clearTimeout(typingTimeoutRef.current);
         }
         onActivity?.();
       });
@@ -111,6 +138,7 @@ export default function ChatView({
 
     return () => {
       cancelled = true;
+      clearTimeout(typingTimeoutRef.current);
       unsubscribe();
     };
   }, [conversationId]);
@@ -130,6 +158,15 @@ export default function ChatView({
 
   const lastMessage = messages[messages.length - 1];
   const dmCanRespond = !lastMessage || lastMessage.role !== "assistant";
+
+  function handleDraftChange(value) {
+    setDraft(value);
+    if (!conversationId || !value.trim()) return;
+    const now = Date.now();
+    if (now - lastTypingPingRef.current < TYPING_PING_THROTTLE_MS) return;
+    lastTypingPingRef.current = now;
+    sendTypingPing(conversationId).catch(() => {});
+  }
 
   async function handleSend(e) {
     e.preventDefault();
@@ -171,6 +208,18 @@ export default function ChatView({
     } catch (err) {
       setNotice(err.message);
       setAwaitingReply(false);
+    }
+  }
+
+  // Purely a signal to the other player (shown on their Party panel) — has
+  // no effect on "Ask the DM" itself, which stays governed entirely by
+  // dmCanRespond/awaitingReply above.
+  async function handleToggleReady() {
+    try {
+      await saveCharacterReady(conversationId, !myReady);
+      onActivity?.();
+    } catch (err) {
+      setNotice(err.message);
     }
   }
 
@@ -270,11 +319,24 @@ export default function ChatView({
 
         {isActiveChapter ? (
           <>
+            {/* Anchored to the message box rather than inserted into #messages
+                — as a list item it silently sat below the fold on any
+                conversation long enough to need scrolling. */}
+            {typingSender && (
+              <div className="typing-indicator-bar">
+                <span className="typing-dots" aria-hidden="true">
+                  <span></span>
+                  <span></span>
+                  <span></span>
+                </span>
+                <span>{typingSender} is typing...</span>
+              </div>
+            )}
             <form onSubmit={handleSend}>
               <textarea
                 ref={textareaRef}
                 value={draft}
-                onChange={(e) => setDraft(e.target.value)}
+                onChange={(e) => handleDraftChange(e.target.value)}
                 onKeyDown={handleKeyDown}
                 placeholder={conversationId ? `Message as ${myCharacterName ?? username}` : "+ New Convo"}
                 rows={1}
@@ -285,9 +347,19 @@ export default function ChatView({
             </form>
 
             {conversationId && (
-              <button type="button" onClick={handleAskDm} disabled={!dmCanRespond || awaitingReply}>
-                {awaitingReply ? "Asking the DM..." : "Ask the DM"}
-              </button>
+              <div className="dm-actions-row">
+                <button type="button" onClick={handleAskDm} disabled={!dmCanRespond || awaitingReply}>
+                  {awaitingReply ? "Asking the DM..." : "Ask the DM"}
+                </button>
+                <button
+                  type="button"
+                  className={`ready-toggle${myReady ? " active" : ""}`}
+                  onClick={handleToggleReady}
+                >
+                  <span className={`ready-dot${myReady ? " active" : ""}`} />
+                  <span className="ready-label">{myReady ? "Ready for DM" : "Mark Ready"}</span>
+                </button>
+              </div>
             )}
           </>
         ) : (

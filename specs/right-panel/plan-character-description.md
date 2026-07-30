@@ -35,24 +35,24 @@ All internal state (`expanded`/`draft`/`saving`/`error`, the `expand`/`cancel`/`
 - `.character-text-field.expanded { display: block; }` is now dead — nothing renders that class combination since collapsed/expanded are siblings, not alternate states of the same wrapper — and was removed.
 - Clicking the overlay behaves like Cancel (discards the draft, closes) — same convention as every other modal in this app.
 
-### Retrofit: icon-button row (adds `lucide-react`)
-- `npm install lucide-react` in `client/`. Icons import as named exports from `"lucide-react"` — `ScrollText`, `Briefcase` (and `Earth`, used by the separate Map placeholder — see [plan-character-map.md](plan-character-map.md)). Each is an SVG component defaulting to `stroke="currentColor"`, so it inherits color from CSS like text does — accepts a `size` prop (px) and passes through other SVG props.
-- `CharacterTextField.jsx` gains two new props: `icon` (a Lucide icon component reference) and `buttonLabel` (the short caption shown under the button — distinct from `label`, which still titles the modal).
+### Retrofit: icon-button row (first `lucide-react`, then reverted to emoji)
+- `CharacterTextField.jsx` gains two new props: `icon` and `buttonLabel` (the short caption shown under the button — distinct from `label`, which still titles the modal).
 - The toggle control's JSX changes from a single text button to:
   ```jsx
   <div className="action-item">
     <button type="button" className="icon-button" onClick={expand}>
-      <Icon size={22} />
+      <span className="icon-emoji">{icon}</span>
     </button>
     <span className="action-label">{buttonLabel}</span>
   </div>
   ```
-  (`Icon` = the `icon` prop, capitalized for JSX component usage.) This replaces the old `<div className="character-text-field"><button className="field-toggle">{label}</button>` collapsed markup — the modal (still conditionally rendered alongside) is unaffected by this change and keeps using `label` for its `<h2>`.
+  This replaces the old `<div className="character-text-field"><button className="field-toggle">{label}</button>` collapsed markup — the modal (still conditionally rendered alongside) is unaffected by this change and keeps using `label` for its `<h2>`.
 - `field-toggle`/`character-text-field` (the collapsed-state class names) become unused once both call sites switch to `action-item`/`icon-button` — removed along with their CSS.
+- **Sub-retrofit: `lucide-react` → emoji.** First pass installed `lucide-react` and passed `icon` as a component reference (`<Icon size={22} />`), specifically for its `stroke="currentColor"` color-inheritance. Once the UI handoff mockup showed this exact row using plain emoji instead, and the tradeoff (matching the mockup exactly vs. keeping color-responsive icons that only resemble it) was confirmed, `icon` became a plain string rendered directly in a `.icon-emoji` span, and `lucide-react` was uninstalled (`npm uninstall lucide-react`) since nothing else in the app used it.
 
 ## Frontend: `RightPanel.jsx` / `App.jsx`
 - `App.jsx` — derives `myGear = selectedConversation?.characterGear?.[session.username]`, passes it and `refreshConversations` (as `onGearSaved`) to `RightPanel`, alongside the existing `myDescription`/`onDescriptionSaved`.
-- `RightPanel.jsx` — renders `<CharacterTextField>` for Description (`icon={ScrollText}`, `label="Description"`, `buttonLabel="Description"`) and Weapons & Gear (`icon={Briefcase}`, `label="Weapons & Gear"`, `buttonLabel="Gear"`), plus the Map placeholder (see [character-map.md](character-map.md)), all three wrapped in one `<div className="character-actions-row">` right after `<AvatarUpload>`, inside the `myCharacterName &&` block, before the closing `<hr>`.
+- `RightPanel.jsx` — renders `<CharacterTextField>` for Description (`icon="📝"`, `label="Description"`, `buttonLabel="Description"`) and Weapons & Gear (`icon="💼"`, `label="Weapons & Gear"`, `buttonLabel="Gear"`), plus the Map placeholder (see [character-map.md](character-map.md)), all three wrapped in one `<div className="character-actions-row">` right after `<AvatarUpload>`, inside the `myCharacterName &&` block, before the closing `<hr>`.
 
 ## CSS
 - `client/src/App.css` — selectors renamed from `#character-description`/`.description-toggle`/`.description-meta`/`.description-actions` to class-based equivalents (`.character-text-field`, `.field-toggle`, `.field-meta`, `.field-actions`) so the same rules apply to both instances. Visual styling unchanged from the original Description field.
@@ -83,7 +83,7 @@ server/
   routes/
     conversations.js             (edited: MAX_TEXT_FIELD_LENGTH rename+reduce, PATCH /:id/gear, list select, /:id/respond fetch)
 client/
-  package.json                    (edited: adds lucide-react dependency)
+  package.json                    (edited: lucide-react added, then removed once nothing used it)
   src/
     api/
       conversations.js           (edited: saveCharacterGear)

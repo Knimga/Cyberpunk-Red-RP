@@ -1,5 +1,4 @@
 import { useState } from "react";
-import { ScrollText, Briefcase, Earth } from "lucide-react";
 import DiceRoller from "./DiceRoller";
 import AvatarUpload from "./AvatarUpload";
 import HpTracker from "./HpTracker";
@@ -32,6 +31,7 @@ export default function RightPanel({
   partyDescription,
   partyGear,
   partyHp,
+  partyReady,
 }) {
   const [mapOpen, setMapOpen] = useState(false);
 
@@ -53,7 +53,7 @@ export default function RightPanel({
           <div className="character-actions-row">
             <CharacterTextField
               conversationId={conversationId}
-              icon={ScrollText}
+              icon="📝"
               label="Description"
               buttonLabel="Description"
               placeholder="What does your character look like?"
@@ -63,7 +63,7 @@ export default function RightPanel({
             />
             <CharacterTextField
               conversationId={conversationId}
-              icon={Briefcase}
+              icon="💼"
               label="Weapons & Gear"
               buttonLabel="Gear"
               placeholder="What is your character carrying?"
@@ -73,7 +73,7 @@ export default function RightPanel({
             />
             <div className="action-item">
               <button type="button" className="icon-button" onClick={() => setMapOpen(true)}>
-                <Earth size={22} />
+                <span className="icon-emoji">🌐</span>
               </button>
               <span className="action-label">Map</span>
             </div>
@@ -87,6 +87,7 @@ export default function RightPanel({
             description={partyDescription}
             gear={partyGear}
             hp={partyHp}
+            ready={partyReady}
           />
           <hr />
         </>
